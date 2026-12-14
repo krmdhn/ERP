@@ -1,0 +1,5 @@
+Login OK — URL: http://localhost:5173/dashboard
+Cookies: XSRF-TOKEN=eyJpdiI6Im5VMGc1Zlhl..., erp_gudang_terintegrasi_session=eyJpdiI6InhwdTR4NFRh..., 4mBBIYjTsyutMgCA4WDRIUEOH6MgHI4i9KjkZxSt=eyJpdiI6IjVNYjV4WGxt...
+/auth/me status: 422
+After reload URL: http://localhost:5173/login
+/auth/me after reload: 422

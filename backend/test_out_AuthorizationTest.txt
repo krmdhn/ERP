@@ -1,0 +1,10 @@
+PHPUnit 10.5.67 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.3.37
+Configuration: C:\xampp5.6\htdocs\erp-warehouse\backend\phpunit.xml
+
+.....................                                             21 / 21 (100%)
+
+Time: 00:02.513, Memory: 44.00 MB
+
+OK (21 tests, 48 assertions)

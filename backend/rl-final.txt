@@ -1,0 +1,56 @@
+
+  POST      api/auth/login ................................................................... Api\Auth\AuthController@login
+  POST      api/auth/logout ................................................................. Api\Auth\AuthController@logout
+  GET|HEAD  api/auth/me ......................................................................... Api\Auth\AuthController@me
+  GET|HEAD  api/categories ............................................................. Api\Master\CategoryController@index
+  POST      api/categories ............................................................. Api\Master\CategoryController@store
+  PUT       api/categories/{category} ................................................. Api\Master\CategoryController@update
+  GET|HEAD  api/customers .............................................................. Api\Master\CustomerController@index
+  POST      api/customers .............................................................. Api\Master\CustomerController@store
+  PUT       api/customers/{customer} .................................................. Api\Master\CustomerController@update
+  GET|HEAD  api/dashboard/low-stock ............................................. Api\Dashboard\DashboardController@lowStock
+  GET|HEAD  api/dashboard/recent-transactions ......................... Api\Dashboard\DashboardController@recentTransactions
+  GET|HEAD  api/dashboard/summary ................................................ Api\Dashboard\DashboardController@summary
+  POST      api/integrations/google-sheets/retry/{id} ......................... Api\Integration\GoogleSheetsController@retry
+  GET|HEAD  api/integrations/google-sheets/status ............................ Api\Integration\GoogleSheetsController@status
+  POST      api/integrations/google-sheets/sync ............................. Api\Integration\GoogleSheetsController@syncNow
+  GET|HEAD  api/inventory/adjustments ............................................. Api\Inventory\AdjustmentController@index
+  POST      api/inventory/adjustments ............................................. Api\Inventory\AdjustmentController@store
+  POST      api/inventory/adjustments/{adjustment}/approve ...................... Api\Inventory\AdjustmentController@approve
+  POST      api/inventory/adjustments/{adjustment}/reject ........................ Api\Inventory\AdjustmentController@reject
+  GET|HEAD  api/inventory/movements ................................................. Api\Inventory\MovementController@index
+  GET|HEAD  api/inventory/stock ........................................................ Api\Inventory\StockController@index
+  GET|HEAD  api/products ................................................................ Api\Master\ProductController@index
+  POST      api/products ................................................................ Api\Master\ProductController@store
+  GET|HEAD  api/products/{product} ....................................................... Api\Master\ProductController@show
+  PUT       api/products/{product} ..................................................... Api\Master\ProductController@update
+  PATCH     api/products/{product}/status ........................................... Api\Master\ProductController@setStatus
+  GET|HEAD  api/purchases ....................................................... Api\Purchase\PurchaseOrderController@index
+  POST      api/purchases ....................................................... Api\Purchase\PurchaseOrderController@store
+  GET|HEAD  api/purchases/{purchaseOrder} ........................................ Api\Purchase\PurchaseOrderController@show
+  POST      api/purchases/{purchaseOrder}/cancel ............................... Api\Purchase\PurchaseOrderController@cancel
+  POST      api/purchases/{purchaseOrder}/post ................................... Api\Purchase\PurchaseOrderController@post
+  POST      api/purchases/{purchaseOrder}/receive ............................. Api\Purchase\PurchaseOrderController@receive
+  GET|HEAD  api/reports/purchases .................................................... Api\Report\ReportController@purchases
+  GET|HEAD  api/reports/sales ............................................................ Api\Report\ReportController@sales
+  GET|HEAD  api/reports/stock ............................................................ Api\Report\ReportController@stock
+  GET|HEAD  api/reports/valuation .................................................... Api\Report\ReportController@valuation
+  GET|HEAD  api/sales ................................................................. Api\Sales\SalesOrderController@index
+  POST      api/sales ................................................................. Api\Sales\SalesOrderController@store
+  GET|HEAD  api/sales/{salesOrder} ..................................................... Api\Sales\SalesOrderController@show
+  POST      api/sales/{salesOrder}/cancel ............................................ Api\Sales\SalesOrderController@cancel
+  GET|HEAD  api/sales/{salesOrder}/invoice .......................................... Api\Sales\SalesOrderController@invoice
+  POST      api/sales/{salesOrder}/post ................................................ Api\Sales\SalesOrderController@post
+  GET|HEAD  api/sanctum/csrf-cookie ............................................ Laravel\Sanctum › CsrfCookieController@show
+  GET|HEAD  api/suppliers .............................................................. Api\Master\SupplierController@index
+  POST      api/suppliers .............................................................. Api\Master\SupplierController@store
+  PUT       api/suppliers/{supplier} .................................................. Api\Master\SupplierController@update
+  GET|HEAD  api/units ...................................................................... Api\Master\UnitController@index
+  POST      api/units ...................................................................... Api\Master\UnitController@store
+  PUT       api/units/{unit} .............................................................. Api\Master\UnitController@update
+  GET|HEAD  api/users .................................................................... Api\Settings\UserController@index
+  PATCH     api/users/{user}/role ................................................... Api\Settings\UserController@updateRole
+  PATCH     api/users/{user}/status ............................................... Api\Settings\UserController@updateStatus
+
+                                                                                                         Showing [52] routes
+

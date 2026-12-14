@@ -1,0 +1,14 @@
+RESPONSE: 401 http://localhost:8001/api/auth/me
+CONSOLE ERR: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+RESPONSE: 401 http://localhost:8001/api/auth/me
+CONSOLE ERR: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+RESPONSE: 200 http://localhost:8001/api/auth/login
+Login OK
+RESPONSE: 401 http://localhost:8001/api/auth/me
+CONSOLE ERR: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+Browser fetch /auth/me: 401 {"message":"Sesi tidak valid atau telah berakhir."}
+RESPONSE: 401 http://localhost:8001/api/auth/me
+CONSOLE ERR: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+RESPONSE: 401 http://localhost:8001/api/auth/me
+CONSOLE ERR: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+After reload: http://localhost:5173/login

@@ -1,0 +1,108 @@
+<?php
+namespace App\Http\Controllers\Api\Master;
+use App\Http\Controllers\Controller;
+use App\Models\Product;
+use App\Models\ProductPrice;
+use App\Models\ProductUnit;
+use App\Models\StockBalance;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class ProductController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        $q = Product::with(['category','baseUnit','stockBalance']);
+        if ($s = $request->search) {
+            $sl = strtolower($s);
+            $q->where(fn($q) => $q->whereRaw('LOWER(name) LIKE ?', ["%{$sl}%"])
+                                   ->orWhereRaw('LOWER(sku) LIKE ?', ["%{$sl}%"]));
+        }
+        if ($c = $request->category_id) $q->where('category_id',$c);
+        if ($st = $request->status) $q->where('status',$st);
+        $pp = min((int)$request->input('page_size',10),50);
+        $data = $q->orderBy('name')->paginate($pp);
+        $items = $data->map(function(Product $p){
+            $defaultPrice = $p->productPrices()->where('unit_id',$p->base_unit_id)->where('price_type','sale')->orderByDesc('effective_date')->value('amount');
+            return ['id'=>$p->id,'sku'=>$p->sku,'name'=>$p->name,'categoryId'=>$p->category_id,'categoryName'=>$p->category?->name??'—','baseUnit'=>$p->baseUnit?->abbreviation??'?','availableStock'=>(float)($p->stockBalance?->quantity_base??0),'defaultSellingPrice'=>$defaultPrice?(float)$defaultPrice:null,'minimumStock'=>$p->minimum_stock,'status'=>$p->status];
+        });
+        return response()->json(['items'=>$items,'total'=>$data->total(),'page'=>$data->currentPage(),'pageSize'=>$data->perPage()]);
+    }
+
+    public function show(Product $product): JsonResponse
+    {
+        $product->load(['category','baseUnit','productUnits.unit','productPrices.unit','stockBalance']);
+        return response()->json(['data'=>[
+            'product'=>['id'=>$product->id,'sku'=>$product->sku,'name'=>$product->name,'categoryId'=>$product->category_id,'baseUnitId'=>$product->base_unit_id,'minimumStock'=>$product->minimum_stock,'description'=>$product->description,'status'=>$product->status],
+            'units'=>$product->productUnits->map(fn($u)=>['id'=>$u->id,'productId'=>$u->product_id,'unitId'=>$u->unit_id,'conversionFactor'=>(float)$u->conversion_factor]),
+            'prices'=>$product->productPrices->map(fn($p)=>['id'=>$p->id,'productId'=>$p->product_id,'unitId'=>$p->unit_id,'priceType'=>$p->price_type,'amount'=>(float)$p->amount,'effectiveDate'=>$p->effective_date?->toDateString()]),
+            'stock'=>(float)($product->stockBalance?->quantity_base??0),
+        ]]);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $v = $this->validateInput($request);
+        $product = DB::transaction(function() use ($v){
+            $p = Product::create(['sku'=>$v['sku'],'name'=>$v['name'],'category_id'=>$v['category_id'],'base_unit_id'=>$v['base_unit_id'],'minimum_stock'=>$v['minimum_stock'],'description'=>$v['description']??null,'status'=>$v['status']]);
+            StockBalance::create(['product_id'=>$p->id,'quantity_base'=>0]);
+            $this->syncUnitsAndPrices($p,$v);
+            return $p;
+        });
+        return response()->json(['data'=>$product],201);
+    }
+
+    public function update(Request $request, Product $product): JsonResponse
+    {
+        $v = $this->validateInput($request,$product->id);
+        DB::transaction(function() use ($product,$v){
+            $product->update(['sku'=>$v['sku'],'name'=>$v['name'],'category_id'=>$v['category_id'],'base_unit_id'=>$v['base_unit_id'],'minimum_stock'=>$v['minimum_stock'],'description'=>$v['description']??null,'status'=>$v['status']]);
+            $this->syncUnitsAndPrices($product,$v);
+        });
+        return response()->json(['data'=>$product->fresh()]);
+    }
+
+    public function setStatus(Request $request, Product $product): JsonResponse
+    {
+        $request->validate(['status'=>['required','in:active,inactive']]);
+        $product->update(['status'=>$request->status]);
+        return response()->json(['data'=>$product]);
+    }
+
+    private function validateInput(Request $request, ?int $excludeId=null): array
+    {
+        return $request->validate([
+            'sku'=>['required','string','max:50',"unique:products,sku,{$excludeId}"],
+            'name'=>['required','string','max:200'],
+            'category_id'=>['required','exists:categories,id'],
+            'base_unit_id'=>['required','exists:units,id'],
+            'minimum_stock'=>['required','integer','min:0'],
+            'description'=>['nullable','string'],
+            'status'=>['required','in:active,inactive'],
+            'units'=>['required','array','min:1'],
+            'units.*.unit_id'=>['required','exists:units,id'],
+            'units.*.conversion_factor'=>['required','numeric','min:0.0001'],
+            'prices'=>['nullable','array'],
+            'prices.*.unit_id'=>['required','exists:units,id'],
+            'prices.*.price_type'=>['required','in:purchase,sale'],
+            'prices.*.amount'=>['required','numeric','min:0'],
+        ]);
+    }
+
+    private function syncUnitsAndPrices(Product $product, array $v): void
+    {
+        $baseUnit = collect($v['units'])->firstWhere('unit_id',$v['base_unit_id']);
+        if (!$baseUnit || (float)$baseUnit['conversion_factor'] !== 1.0) {
+            throw new \InvalidArgumentException('Faktor konversi satuan dasar harus tepat 1.');
+        }
+        $product->productUnits()->delete();
+        foreach ($v['units'] as $u) {
+            ProductUnit::create(['product_id'=>$product->id,'unit_id'=>$u['unit_id'],'conversion_factor'=>$u['conversion_factor']]);
+        }
+        $product->productPrices()->delete();
+        foreach ($v['prices']??[] as $p) {
+            ProductPrice::create(['product_id'=>$product->id,'unit_id'=>$p['unit_id'],'price_type'=>$p['price_type'],'amount'=>$p['amount'],'effective_date'=>now()->toDateString()]);
+        }
+    }
+}

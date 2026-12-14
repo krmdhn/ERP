@@ -1,0 +1,9 @@
+204 http://localhost:5173/sanctum/csrf-cookie
+  (no Set-Cookie)
+200 http://localhost:5173/api/auth/login
+  (no Set-Cookie)
+Login response status: 200
+Login Set-Cookie: (none)
+Cookies (5173): ["XSRF-TOKEN=eyJpdiI6Ikc0V0FoQnBaUjhSckVQNW...","erp_gudang_terintegrasi_session=eyJpdiI6IkhrbmRYK1pZVDA2UnAzU2...","XsvfGSzvKEL3jKyxCVk3BVALh7hYDaU5Rv225V5W=eyJpdiI6IjVGdy9IMlZBZFJodTVWUS..."]
+URL: http://localhost:5173/dashboard
+/auth/me browser fetch: 401 {"message":"Sesi tidak valid atau telah berakhir."}

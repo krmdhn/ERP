@@ -1,0 +1,22 @@
+{
+  "name": "erp-e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test":           "playwright test",
+    "test:headed":    "playwright test --headed",
+    "test:debug":     "playwright test --debug",
+    "test:ui":        "playwright test --ui",
+    "test:auth":      "playwright test auth.spec.ts",
+    "test:roles":     "playwright test roles.spec.ts",
+    "test:master":    "playwright test master-data.spec.ts",
+    "test:purchase":  "playwright test purchase.spec.ts",
+    "test:sales":     "playwright test sales.spec.ts",
+    "test:invoice":   "playwright test invoice.spec.ts",
+    "test:responsive":"playwright test responsive.spec.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0"
+  }
+}

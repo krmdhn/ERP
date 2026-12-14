@@ -1,0 +1,8 @@
+401 http://localhost:5173/api/auth/me
+401 http://localhost:5173/api/auth/me
+204 http://localhost:5173/sanctum/csrf-cookie
+200 http://localhost:5173/api/auth/login
+Dashboard reached: http://localhost:5173/dashboard
+401 http://localhost:5173/api/auth/me
+401 http://localhost:5173/api/auth/me
+After reload: http://localhost:5173/login

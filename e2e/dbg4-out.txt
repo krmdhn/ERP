@@ -1,0 +1,8 @@
+401 auth/me
+401 auth/me
+204 http://localhost:8001/sanctum/csrf-cookie
+200 auth/login
+Logged in: http://localhost:5173/dashboard
+Cookies for 8001: XSRF-TOKEN sameSite=Lax httpOnly=false secure=false
+  erp_gudang_terintegrasi_session sameSite=Lax httpOnly=true secure=false
+  86X0J1ygzKDLFov6DDEXTaucBQwesooSnLtgK5YC sameSite=Lax httpOnly=true secure=false

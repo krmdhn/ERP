@@ -1,0 +1,37 @@
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local
+
+# Backend
+backend/vendor/
+backend/.env
+backend/database/erp_warehouse.sqlite
+backend/database/erp_warehouse.sqlite.bak-*
+backend/database/testing.sqlite
+backend/storage/logs/*.log
+backend/storage/framework/cache/
+backend/storage/framework/sessions/
+backend/storage/framework/views/
+backend/bootstrap/cache/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# e2e
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
+/e2e/debug-*.mjs
+/e2e/dbg-login.mjs
+
+# E2E generated files
+/e2e/.last-run.json
+/e2e/*-out.txt
+/e2e/*-err.txt
+
+# Local backend environment files
+/backend/.env.*
+!/backend/.env.example

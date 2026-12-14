@@ -1,0 +1,5 @@
+export { ProductsPage } from './ProductsPage'
+export { CategoriesPage } from './CategoriesPage'
+export { UnitsPage } from './UnitsPage'
+export { SuppliersPage } from './SuppliersPage'
+export { CustomersPage } from './CustomersPage'

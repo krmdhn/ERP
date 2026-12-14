@@ -1,0 +1,590 @@
+{
+  "config": {
+    "argv": [
+      "C:\\Program Files\\nodejs\\node.exe",
+      "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\node_modules\\@playwright\\test\\cli.js",
+      "test",
+      "specs/auth.spec.ts",
+      "--config=playwright.config.ts"
+    ],
+    "configFile": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\playwright.config.ts",
+    "rootDir": "C:/xampp5.6/htdocs/erp-warehouse/e2e/specs",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "C:/xampp5.6/htdocs/erp-warehouse/e2e/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "C:/xampp5.6/htdocs/erp-warehouse/e2e/specs",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 30000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "chromium",
+        "testDir": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\specs",
+        "snapshotDir": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\specs",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 30000,
+        "use": {
+          "baseURL": "http://localhost:5173",
+          "trace": "on-first-retry",
+          "screenshot": "only-on-failure",
+          "video": "off",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium",
+          "channel": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "chromium"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "html",
+        {
+          "outputFolder": "playwright-report",
+          "open": "never"
+        }
+      ],
+      [
+        "json",
+        {
+          "outputFile": "test-results/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.2",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "auth.spec.ts",
+      "file": "auth.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Authentication",
+          "file": "auth.spec.ts",
+          "line": 8,
+          "column": 6,
+          "specs": [
+            {
+              "title": "valid login redirects to dashboard",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 7431,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-10T04:15:57.880Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d748ac400d08b85935ef-94046b9b5f91642cdbc6",
+              "file": "auth.spec.ts",
+              "line": 10,
+              "column": 3
+            },
+            {
+              "title": "invalid credentials show error",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 10565,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText(/salah|invalid|error/i)\nExpected: visible\nTimeout: 8000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByText(/salah|invalid|error/i) with timeout 8000ms\u001b[22m\n\u001b[2m  - waiting for getByText(/salah|invalid|error/i)\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText(/salah|invalid|error/i)\nExpected: visible\nTimeout: 8000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByText(/salah|invalid|error/i) with timeout 8000ms\u001b[22m\n\u001b[2m  - waiting for getByText(/salah|invalid|error/i)\u001b[22m\n\n    at C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\specs\\auth.spec.ts:23:58",
+                        "location": {
+                          "file": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\specs\\auth.spec.ts",
+                          "column": 58,
+                          "line": 23
+                        },
+                        "snippet": " \u001b[90m 21 |\u001b[39m\n \u001b[90m 22 |\u001b[39m     \u001b[36mawait\u001b[39m expect(page)\u001b[33m.\u001b[39mtoHaveURL(\u001b[32m`${FE}/login`\u001b[39m)\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 23 |\u001b[39m     \u001b[36mawait\u001b[39m expect(page\u001b[33m.\u001b[39mgetByText(\u001b[35m/salah|invalid|error/i\u001b[39m))\u001b[33m.\u001b[39mtoBeVisible({ timeout\u001b[33m:\u001b[39m \u001b[35m8_000\u001b[39m })\n \u001b[90m    |\u001b[39m                                                          \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 24 |\u001b[39m   })\n \u001b[90m 25 |\u001b[39m\n \u001b[90m 26 |\u001b[39m   test(\u001b[32m'inactive account shows blocked message'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m ({ page }) \u001b[33m=>\u001b[39m {"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\specs\\auth.spec.ts",
+                            "column": 58,
+                            "line": 23
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText(/salah|invalid|error/i)\nExpected: visible\nTimeout: 8000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByText(/salah|invalid|error/i) with timeout 8000ms\u001b[22m\n\u001b[2m  - waiting for getByText(/salah|invalid|error/i)\u001b[22m\n\n\n  21 |\n  22 |     await expect(page).toHaveURL(`${FE}/login`)\n> 23 |     await expect(page.getByText(/salah|invalid|error/i)).toBeVisible({ timeout: 8_000 })\n     |                                                          ^\n  24 |   })\n  25 |\n  26 |   test('inactive account shows blocked message', async ({ page }) => {\n    at C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\specs\\auth.spec.ts:23:58"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-10T04:16:07.242Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\test-results\\auth-Authentication-invalid-credentials-show-error-chromium\\test-failed-1.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\test-results\\auth-Authentication-invalid-credentials-show-error-chromium\\error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\specs\\auth.spec.ts",
+                        "column": 58,
+                        "line": 23
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "d748ac400d08b85935ef-50600b18a7e5cfac187c",
+              "file": "auth.spec.ts",
+              "line": 16,
+              "column": 3
+            },
+            {
+              "title": "inactive account shows blocked message",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 7058,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m422\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m422\u001b[39m\n    at C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\specs\\auth.spec.ts:32:31",
+                        "location": {
+                          "file": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\specs\\auth.spec.ts",
+                          "column": 31,
+                          "line": 32
+                        },
+                        "snippet": " \u001b[90m 30 |\u001b[39m     \u001b[90m// Find staffGudang user ID via API (same page context = same cookie session)\u001b[39m\n \u001b[90m 31 |\u001b[39m     \u001b[36mconst\u001b[39m usersRes \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mrequest\u001b[33m.\u001b[39mget(\u001b[32m`${API}/api/users`\u001b[39m)\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 32 |\u001b[39m     expect(usersRes\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m200\u001b[39m)\n \u001b[90m    |\u001b[39m                               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 33 |\u001b[39m     \u001b[36mconst\u001b[39m usersBody \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m usersRes\u001b[33m.\u001b[39mjson()\n \u001b[90m 34 |\u001b[39m     \u001b[36mconst\u001b[39m users \u001b[33m=\u001b[39m usersBody\u001b[33m.\u001b[39mitems \u001b[36mas\u001b[39m \u001b[33mArray\u001b[39m\u001b[33m<\u001b[39m{ id\u001b[33m:\u001b[39m number\u001b[33m;\u001b[39m email\u001b[33m:\u001b[39m string }\u001b[33m>\u001b[39m \u001b[33m|\u001b[39m undefined\n \u001b[90m 35 |\u001b[39m     \u001b[36mif\u001b[39m (\u001b[33m!\u001b[39musers\u001b[33m?.\u001b[39mlength) { test\u001b[33m.\u001b[39mskip()\u001b[33m;\u001b[39m \u001b[36mreturn\u001b[39m }"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\specs\\auth.spec.ts",
+                            "column": 31,
+                            "line": 32
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m422\u001b[39m\n\n  30 |     // Find staffGudang user ID via API (same page context = same cookie session)\n  31 |     const usersRes = await page.request.get(`${API}/api/users`)\n> 32 |     expect(usersRes.status()).toBe(200)\n     |                               ^\n  33 |     const usersBody = await usersRes.json()\n  34 |     const users = usersBody.items as Array<{ id: number; email: string }> | undefined\n  35 |     if (!users?.length) { test.skip(); return }\n    at C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\specs\\auth.spec.ts:32:31"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-10T04:16:18.830Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\test-results\\auth-Authentication-inactive-account-shows-blocked-message-chromium\\test-failed-1.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\test-results\\auth-Authentication-inactive-account-shows-blocked-message-chromium\\error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\specs\\auth.spec.ts",
+                        "column": 31,
+                        "line": 32
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "d748ac400d08b85935ef-479d45def9d62edfd422",
+              "file": "auth.spec.ts",
+              "line": 26,
+              "column": 3
+            },
+            {
+              "title": "unauthenticated access to protected page redirects to login",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3966,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-10T04:16:28.706Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d748ac400d08b85935ef-cb7d43c4ad25d0a872de",
+              "file": "auth.spec.ts",
+              "line": 59,
+              "column": 3
+            },
+            {
+              "title": "unauthenticated API request returns 401",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1887,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-10T04:16:34.865Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d748ac400d08b85935ef-d717000c86587d5f9097",
+              "file": "auth.spec.ts",
+              "line": 65,
+              "column": 3
+            },
+            {
+              "title": "refresh browser keeps session active",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 12683,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).not.\u001b[22mtoHaveURL\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nExpected pattern: not \u001b[32m/login/\u001b[39m\nReceived string: \u001b[31m\"http://localhost:5173/\u001b[7mlogin\u001b[27m\"\u001b[39m\nTimeout: 5000ms\n\nCall log:\n\u001b[2m  - Expect \"not toHaveURL\" with timeout 5000ms\u001b[22m\n\u001b[2m    14 × locator resolved to <html lang=\"id\">…</html>\u001b[22m\n\u001b[2m       - unexpected value \"http://localhost:5173/login\"\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).not.\u001b[22mtoHaveURL\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nExpected pattern: not \u001b[32m/login/\u001b[39m\nReceived string: \u001b[31m\"http://localhost:5173/\u001b[7mlogin\u001b[27m\"\u001b[39m\nTimeout: 5000ms\n\nCall log:\n\u001b[2m  - Expect \"not toHaveURL\" with timeout 5000ms\u001b[22m\n\u001b[2m    14 × locator resolved to <html lang=\"id\">…</html>\u001b[22m\n\u001b[2m       - unexpected value \"http://localhost:5173/login\"\u001b[22m\n\n    at C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\specs\\auth.spec.ts:86:28",
+                        "location": {
+                          "file": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\specs\\auth.spec.ts",
+                          "column": 28,
+                          "line": 86
+                        },
+                        "snippet": " \u001b[90m 84 |\u001b[39m     \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mwaitForLoadState(\u001b[32m'networkidle'\u001b[39m)\n \u001b[90m 85 |\u001b[39m     \u001b[90m// Must stay on dashboard (hydration from /auth/me)\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 86 |\u001b[39m     \u001b[36mawait\u001b[39m expect(page)\u001b[33m.\u001b[39mnot\u001b[33m.\u001b[39mtoHaveURL(\u001b[35m/login/\u001b[39m)\n \u001b[90m    |\u001b[39m                            \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 87 |\u001b[39m     \u001b[36mawait\u001b[39m expect(page\u001b[33m.\u001b[39mgetByText(\u001b[33mE2E_USERS\u001b[39m\u001b[33m.\u001b[39madminGudang\u001b[33m.\u001b[39mname))\u001b[33m.\u001b[39mtoBeVisible({ timeout\u001b[33m:\u001b[39m \u001b[35m10_000\u001b[39m })\n \u001b[90m 88 |\u001b[39m   })\n \u001b[90m 89 |\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\specs\\auth.spec.ts",
+                            "column": 28,
+                            "line": 86
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).not.\u001b[22mtoHaveURL\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nExpected pattern: not \u001b[32m/login/\u001b[39m\nReceived string: \u001b[31m\"http://localhost:5173/\u001b[7mlogin\u001b[27m\"\u001b[39m\nTimeout: 5000ms\n\nCall log:\n\u001b[2m  - Expect \"not toHaveURL\" with timeout 5000ms\u001b[22m\n\u001b[2m    14 × locator resolved to <html lang=\"id\">…</html>\u001b[22m\n\u001b[2m       - unexpected value \"http://localhost:5173/login\"\u001b[22m\n\n\n  84 |     await page.waitForLoadState('networkidle')\n  85 |     // Must stay on dashboard (hydration from /auth/me)\n> 86 |     await expect(page).not.toHaveURL(/login/)\n     |                            ^\n  87 |     await expect(page.getByText(E2E_USERS.adminGudang.name)).toBeVisible({ timeout: 10_000 })\n  88 |   })\n  89 |\n    at C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\specs\\auth.spec.ts:86:28"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-10T04:16:36.803Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\test-results\\auth-Authentication-refresh-browser-keeps-session-active-chromium\\test-failed-1.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\test-results\\auth-Authentication-refresh-browser-keeps-session-active-chromium\\error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\specs\\auth.spec.ts",
+                        "column": 28,
+                        "line": 86
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "d748ac400d08b85935ef-b30c2c9bb954fb35d7e6",
+              "file": "auth.spec.ts",
+              "line": 81,
+              "column": 3
+            },
+            {
+              "title": "navigate between pages without losing session",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 14109,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).not.\u001b[22mtoHaveURL\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nExpected pattern: not \u001b[32m/login/\u001b[39m\nReceived string: \u001b[31m\"http://localhost:5173/\u001b[7mlogin\u001b[27m\"\u001b[39m\nTimeout: 5000ms\n\nCall log:\n\u001b[2m  - Expect \"not toHaveURL\" with timeout 5000ms\u001b[22m\n\u001b[2m    13 × locator resolved to <html lang=\"id\">…</html>\u001b[22m\n\u001b[2m       - unexpected value \"http://localhost:5173/login\"\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).not.\u001b[22mtoHaveURL\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nExpected pattern: not \u001b[32m/login/\u001b[39m\nReceived string: \u001b[31m\"http://localhost:5173/\u001b[7mlogin\u001b[27m\"\u001b[39m\nTimeout: 5000ms\n\nCall log:\n\u001b[2m  - Expect \"not toHaveURL\" with timeout 5000ms\u001b[22m\n\u001b[2m    13 × locator resolved to <html lang=\"id\">…</html>\u001b[22m\n\u001b[2m       - unexpected value \"http://localhost:5173/login\"\u001b[22m\n\n    at C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\specs\\auth.spec.ts:96:30",
+                        "location": {
+                          "file": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\specs\\auth.spec.ts",
+                          "column": 30,
+                          "line": 96
+                        },
+                        "snippet": " \u001b[90m 94 |\u001b[39m       \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mgoto(\u001b[32m`${FE}${path}`\u001b[39m)\n \u001b[90m 95 |\u001b[39m       \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mwaitForLoadState(\u001b[32m'networkidle'\u001b[39m)\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 96 |\u001b[39m       \u001b[36mawait\u001b[39m expect(page)\u001b[33m.\u001b[39mnot\u001b[33m.\u001b[39mtoHaveURL(\u001b[35m/login/\u001b[39m)\n \u001b[90m    |\u001b[39m                              \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 97 |\u001b[39m     }\n \u001b[90m 98 |\u001b[39m   })\n \u001b[90m 99 |\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\specs\\auth.spec.ts",
+                            "column": 30,
+                            "line": 96
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).not.\u001b[22mtoHaveURL\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nExpected pattern: not \u001b[32m/login/\u001b[39m\nReceived string: \u001b[31m\"http://localhost:5173/\u001b[7mlogin\u001b[27m\"\u001b[39m\nTimeout: 5000ms\n\nCall log:\n\u001b[2m  - Expect \"not toHaveURL\" with timeout 5000ms\u001b[22m\n\u001b[2m    13 × locator resolved to <html lang=\"id\">…</html>\u001b[22m\n\u001b[2m       - unexpected value \"http://localhost:5173/login\"\u001b[22m\n\n\n  94 |       await page.goto(`${FE}${path}`)\n  95 |       await page.waitForLoadState('networkidle')\n> 96 |       await expect(page).not.toHaveURL(/login/)\n     |                              ^\n  97 |     }\n  98 |   })\n  99 |\n    at C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\specs\\auth.spec.ts:96:30"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-10T04:16:50.183Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\test-results\\auth-Authentication-naviga-27843-ages-without-losing-session-chromium\\test-failed-1.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\test-results\\auth-Authentication-naviga-27843-ages-without-losing-session-chromium\\error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "C:\\xampp5.6\\htdocs\\erp-warehouse\\e2e\\specs\\auth.spec.ts",
+                        "column": 30,
+                        "line": 96
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "d748ac400d08b85935ef-e540e59eb5c2feaf4413",
+              "file": "auth.spec.ts",
+              "line": 90,
+              "column": 3
+            },
+            {
+              "title": "logout clears session",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 4,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 9351,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-10T04:17:06.925Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d748ac400d08b85935ef-fe6c35d5f531e92a7f5c",
+              "file": "auth.spec.ts",
+              "line": 100,
+              "column": 3
+            },
+            {
+              "title": "login rate limiting returns 429 after 10 attempts",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 4,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5674,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-10T04:17:17.947Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d748ac400d08b85935ef-8283bab9d05d7be8b29e",
+              "file": "auth.spec.ts",
+              "line": 109,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-10T04:15:57.149Z",
+    "duration": 86718.818,
+    "expected": 5,
+    "skipped": 0,
+    "unexpected": 4,
+    "flaky": 0
+  }
+}

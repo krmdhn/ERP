@@ -1,0 +1,11 @@
+// UI barrel — re-export base components for convenient imports.
+export { Badge } from './Badge'
+export { Button } from './Button'
+export { ConfirmDialog } from './ConfirmDialog'
+export { EmptyState } from './EmptyState'
+export { ErrorState } from './ErrorState'
+export { Input } from './Input'
+export { LoadingIndicator } from './LoadingIndicator'
+export { Modal } from './Modal'
+export { Select } from './Select'
+export { Textarea } from './Textarea'

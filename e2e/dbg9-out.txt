@@ -1,0 +1,8 @@
+502 http://localhost:5173/api/auth/me
+502 http://localhost:5173/api/auth/me
+502 http://localhost:5173/sanctum/csrf-cookie
+502 http://localhost:5173/api/auth/login
+Still at: http://localhost:5173/login
+502 http://localhost:5173/api/auth/me
+502 http://localhost:5173/api/auth/me
+After reload: http://localhost:5173/login

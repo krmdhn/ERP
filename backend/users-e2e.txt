@@ -1,0 +1,6 @@
+
+In Shell.php line 1516:
+                           
+  Unexpected end of input  
+                           
+

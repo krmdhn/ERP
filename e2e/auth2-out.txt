@@ -1,0 +1,219 @@
+
+Running 9 tests using 1 worker
+
+  x  1 [chromium] › specs\auth.spec.ts:10:3 › Authentication › valid login redirects to dashboard (2.5s)
+  x  2 [chromium] › specs\auth.spec.ts:16:3 › Authentication › invalid credentials show error (3.0s)
+  x  3 [chromium] › specs\auth.spec.ts:26:3 › Authentication › inactive account shows blocked message (2.1s)
+  ok 4 [chromium] › specs\auth.spec.ts:59:3 › Authentication › unauthenticated access to protected page redirects to login (2.7s)
+  x  5 [chromium] › specs\auth.spec.ts:65:3 › Authentication › unauthenticated API request returns 401 (1.4s)
+  x  6 [chromium] › specs\auth.spec.ts:74:3 › Authentication › refresh browser keeps session active (2.2s)
+  x  7 [chromium] › specs\auth.spec.ts:83:3 › Authentication › navigate between pages without losing session (2.1s)
+  x  8 [chromium] › specs\auth.spec.ts:93:3 › Authentication › logout clears session (1.9s)
+  ok 9 [chromium] › specs\auth.spec.ts:102:3 › Authentication › login rate limiting returns 429 after 10 attempts (7.2s)
+
+
+  1) [chromium] › specs\auth.spec.ts:10:3 › Authentication › valid login redirects to dashboard ────
+
+    Error: locator.fill: Error: strict mode violation: getByLabel(/kata sandi|password/i) resolved to 2 elements:
+        1) <input value="" id="_r_1_" required="" type="password" name="password" placeholder="••••••••" autocomplete="current-password" class="h-10 w-full rounded-md border bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 border-neutral-300 focus:border-primary-500 pr-16 "/> aka getByRole('textbox', { name: 'Kata Sandi (wajib)' })
+        2) <button type="button" aria-label="Tampilkan kata sandi" class="flex h-6 w-6 items-center justify-center rounded text-neutral-400 hover:text-neutral-600">…</button> aka getByRole('button', { name: 'Tampilkan kata sandi' })
+
+    Call log:
+      - waiting for getByLabel(/kata sandi|password/i)
+
+
+       at ..\fixtures\helpers.ts:12
+
+      10 |   // Label is "Email" and "Kata Sandi" (Indonesian)
+      11 |   await page.getByLabel('Email').fill(user.email)
+    > 12 |   await page.getByLabel(/kata sandi|password/i).fill(user.password)
+         |                                                 ^
+      13 |   await page.getByRole('button', { name: /masuk|login/i }).click()
+      14 |   // Wait for redirect to dashboard
+      15 |   await page.waitForURL(`${FE}/dashboard`, { timeout: 15_000 })
+        at loginAs (C:\xampp5.6\htdocs\erp-warehouse\e2e\fixtures\helpers.ts:12:49)
+        at C:\xampp5.6\htdocs\erp-warehouse\e2e\specs\auth.spec.ts:11:5
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\auth-Authentication-valid-login-redirects-to-dashboard-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\auth-Authentication-valid-login-redirects-to-dashboard-chromium\error-context.md
+
+  2) [chromium] › specs\auth.spec.ts:16:3 › Authentication › invalid credentials show error ────────
+
+    Error: locator.fill: Error: strict mode violation: getByLabel(/kata sandi/i) resolved to 2 elements:
+        1) <input value="" id="_r_1_" required="" type="password" name="password" placeholder="••••••••" autocomplete="current-password" class="h-10 w-full rounded-md border bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 border-neutral-300 focus:border-primary-500 pr-16 "/> aka getByRole('textbox', { name: 'Kata Sandi (wajib)' })
+        2) <button type="button" aria-label="Tampilkan kata sandi" class="flex h-6 w-6 items-center justify-center rounded text-neutral-400 hover:text-neutral-600">…</button> aka getByRole('button', { name: 'Tampilkan kata sandi' })
+
+    Call log:
+      - waiting for getByLabel(/kata sandi/i)
+
+
+      17 |     await page.goto(`${FE}/login`)
+      18 |     await page.getByLabel('Email').fill('wrong@test.com')
+    > 19 |     await page.getByLabel(/kata sandi/i).fill('wrongpassword')
+         |                                          ^
+      20 |     await page.getByRole('button', { name: /masuk/i }).click()
+      21 |
+      22 |     await expect(page).toHaveURL(`${FE}/login`)
+        at C:\xampp5.6\htdocs\erp-warehouse\e2e\specs\auth.spec.ts:19:42
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\auth-Authentication-invalid-credentials-show-error-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\auth-Authentication-invalid-credentials-show-error-chromium\error-context.md
+
+  3) [chromium] › specs\auth.spec.ts:26:3 › Authentication › inactive account shows blocked message 
+
+    Error: locator.fill: Error: strict mode violation: getByLabel(/kata sandi|password/i) resolved to 2 elements:
+        1) <input value="" id="_r_1_" required="" type="password" name="password" placeholder="••••••••" autocomplete="current-password" class="h-10 w-full rounded-md border bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 border-neutral-300 focus:border-primary-500 pr-16 "/> aka getByRole('textbox', { name: 'Kata Sandi (wajib)' })
+        2) <button type="button" aria-label="Tampilkan kata sandi" class="flex h-6 w-6 items-center justify-center rounded text-neutral-400 hover:text-neutral-600">…</button> aka getByRole('button', { name: 'Tampilkan kata sandi' })
+
+    Call log:
+      - waiting for getByLabel(/kata sandi|password/i)
+
+
+       at ..\fixtures\helpers.ts:12
+
+      10 |   // Label is "Email" and "Kata Sandi" (Indonesian)
+      11 |   await page.getByLabel('Email').fill(user.email)
+    > 12 |   await page.getByLabel(/kata sandi|password/i).fill(user.password)
+         |                                                 ^
+      13 |   await page.getByRole('button', { name: /masuk|login/i }).click()
+      14 |   // Wait for redirect to dashboard
+      15 |   await page.waitForURL(`${FE}/dashboard`, { timeout: 15_000 })
+        at loginAs (C:\xampp5.6\htdocs\erp-warehouse\e2e\fixtures\helpers.ts:12:49)
+        at C:\xampp5.6\htdocs\erp-warehouse\e2e\specs\auth.spec.ts:28:5
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\auth-Authentication-inactive-account-shows-blocked-message-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\auth-Authentication-inactive-account-shows-blocked-message-chromium\error-context.md
+
+  4) [chromium] › specs\auth.spec.ts:65:3 › Authentication › unauthenticated API request returns 401 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 401
+    Received: 422
+
+      68 |     const freshPage = await freshCtx.newPage()
+      69 |     const res = await freshPage.request.get(`${API}/api/products`)
+    > 70 |     expect(res.status()).toBe(401)
+         |                          ^
+      71 |     await freshCtx.close()
+      72 |   })
+      73 |
+        at C:\xampp5.6\htdocs\erp-warehouse\e2e\specs\auth.spec.ts:70:26
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\auth-Authentication-unauthenticated-API-request-returns-401-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\auth-Authentication-unauthenticated-API-request-returns-401-chromium\test-failed-2.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\auth-Authentication-unauthenticated-API-request-returns-401-chromium\error-context.md
+
+  5) [chromium] › specs\auth.spec.ts:74:3 › Authentication › refresh browser keeps session active ──
+
+    Error: locator.fill: Error: strict mode violation: getByLabel(/kata sandi|password/i) resolved to 2 elements:
+        1) <input value="" id="_r_1_" required="" type="password" name="password" placeholder="••••••••" autocomplete="current-password" class="h-10 w-full rounded-md border bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 border-neutral-300 focus:border-primary-500 pr-16 "/> aka getByRole('textbox', { name: 'Kata Sandi (wajib)' })
+        2) <button type="button" aria-label="Tampilkan kata sandi" class="flex h-6 w-6 items-center justify-center rounded text-neutral-400 hover:text-neutral-600">…</button> aka getByRole('button', { name: 'Tampilkan kata sandi' })
+
+    Call log:
+      - waiting for getByLabel(/kata sandi|password/i)
+
+
+       at ..\fixtures\helpers.ts:12
+
+      10 |   // Label is "Email" and "Kata Sandi" (Indonesian)
+      11 |   await page.getByLabel('Email').fill(user.email)
+    > 12 |   await page.getByLabel(/kata sandi|password/i).fill(user.password)
+         |                                                 ^
+      13 |   await page.getByRole('button', { name: /masuk|login/i }).click()
+      14 |   // Wait for redirect to dashboard
+      15 |   await page.waitForURL(`${FE}/dashboard`, { timeout: 15_000 })
+        at loginAs (C:\xampp5.6\htdocs\erp-warehouse\e2e\fixtures\helpers.ts:12:49)
+        at C:\xampp5.6\htdocs\erp-warehouse\e2e\specs\auth.spec.ts:75:5
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\auth-Authentication-refresh-browser-keeps-session-active-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\auth-Authentication-refresh-browser-keeps-session-active-chromium\error-context.md
+
+  6) [chromium] › specs\auth.spec.ts:83:3 › Authentication › navigate between pages without losing session 
+
+    Error: locator.fill: Error: strict mode violation: getByLabel(/kata sandi|password/i) resolved to 2 elements:
+        1) <input value="" id="_r_1_" required="" type="password" name="password" placeholder="••••••••" autocomplete="current-password" class="h-10 w-full rounded-md border bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 border-neutral-300 focus:border-primary-500 pr-16 "/> aka getByRole('textbox', { name: 'Kata Sandi (wajib)' })
+        2) <button type="button" aria-label="Tampilkan kata sandi" class="flex h-6 w-6 items-center justify-center rounded text-neutral-400 hover:text-neutral-600">…</button> aka getByRole('button', { name: 'Tampilkan kata sandi' })
+
+    Call log:
+      - waiting for getByLabel(/kata sandi|password/i)
+
+
+       at ..\fixtures\helpers.ts:12
+
+      10 |   // Label is "Email" and "Kata Sandi" (Indonesian)
+      11 |   await page.getByLabel('Email').fill(user.email)
+    > 12 |   await page.getByLabel(/kata sandi|password/i).fill(user.password)
+         |                                                 ^
+      13 |   await page.getByRole('button', { name: /masuk|login/i }).click()
+      14 |   // Wait for redirect to dashboard
+      15 |   await page.waitForURL(`${FE}/dashboard`, { timeout: 15_000 })
+        at loginAs (C:\xampp5.6\htdocs\erp-warehouse\e2e\fixtures\helpers.ts:12:49)
+        at C:\xampp5.6\htdocs\erp-warehouse\e2e\specs\auth.spec.ts:84:5
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\auth-Authentication-naviga-27843-ages-without-losing-session-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\auth-Authentication-naviga-27843-ages-without-losing-session-chromium\error-context.md
+
+  7) [chromium] › specs\auth.spec.ts:93:3 › Authentication › logout clears session ─────────────────
+
+    Error: locator.fill: Error: strict mode violation: getByLabel(/kata sandi|password/i) resolved to 2 elements:
+        1) <input value="" id="_r_1_" required="" type="password" name="password" placeholder="••••••••" autocomplete="current-password" class="h-10 w-full rounded-md border bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 border-neutral-300 focus:border-primary-500 pr-16 "/> aka getByRole('textbox', { name: 'Kata Sandi (wajib)' })
+        2) <button type="button" aria-label="Tampilkan kata sandi" class="flex h-6 w-6 items-center justify-center rounded text-neutral-400 hover:text-neutral-600">…</button> aka getByRole('button', { name: 'Tampilkan kata sandi' })
+
+    Call log:
+      - waiting for getByLabel(/kata sandi|password/i)
+
+
+       at ..\fixtures\helpers.ts:12
+
+      10 |   // Label is "Email" and "Kata Sandi" (Indonesian)
+      11 |   await page.getByLabel('Email').fill(user.email)
+    > 12 |   await page.getByLabel(/kata sandi|password/i).fill(user.password)
+         |                                                 ^
+      13 |   await page.getByRole('button', { name: /masuk|login/i }).click()
+      14 |   // Wait for redirect to dashboard
+      15 |   await page.waitForURL(`${FE}/dashboard`, { timeout: 15_000 })
+        at loginAs (C:\xampp5.6\htdocs\erp-warehouse\e2e\fixtures\helpers.ts:12:49)
+        at C:\xampp5.6\htdocs\erp-warehouse\e2e\specs\auth.spec.ts:94:5
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\auth-Authentication-logout-clears-session-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\auth-Authentication-logout-clears-session-chromium\error-context.md
+
+  7 failed
+    [chromium] › specs\auth.spec.ts:10:3 › Authentication › valid login redirects to dashboard ─────
+    [chromium] › specs\auth.spec.ts:16:3 › Authentication › invalid credentials show error ─────────
+    [chromium] › specs\auth.spec.ts:26:3 › Authentication › inactive account shows blocked message ─
+    [chromium] › specs\auth.spec.ts:65:3 › Authentication › unauthenticated API request returns 401 
+    [chromium] › specs\auth.spec.ts:74:3 › Authentication › refresh browser keeps session active ───
+    [chromium] › specs\auth.spec.ts:83:3 › Authentication › navigate between pages without losing session 
+    [chromium] › specs\auth.spec.ts:93:3 › Authentication › logout clears session ──────────────────
+  2 passed (41.3s)
+
+To open last HTML report run:
+[36m[39m
+[36m  npx playwright show-report[39m
+[36m[39m
