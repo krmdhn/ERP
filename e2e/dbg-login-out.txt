@@ -1,4 +1,0 @@
-CSRF: 204
-XSRF (first 30): eyJpdiI6IldKM0dxbnBjYkZ1Mjl3S0
-Login status: 422
-Login body: {"message":"Database file at path [database/e2e.sqlite] does not exist. Ensure this is an absolute path to the database. (Connection: sqlite, SQL: PRAGMA foreign_keys = ON;)"}

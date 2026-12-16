@@ -1,8 +1,0 @@
-401 http://localhost:5173/api/auth/me
-401 http://localhost:5173/api/auth/me
-204 http://localhost:5173/sanctum/csrf-cookie
-422 http://localhost:5173/api/auth/login
-Still at: http://localhost:5173/login
-401 http://localhost:5173/api/auth/me
-401 http://localhost:5173/api/auth/me
-After reload: http://localhost:5173/login
