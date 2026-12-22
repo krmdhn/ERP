@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\Auth\AuthController;
+use App\Http\Controllers\Api\Finance\ExpenseController;
 use App\Http\Controllers\Api\Dashboard\DashboardController;
 use App\Http\Controllers\Api\Inventory\AdjustmentController;
 use App\Http\Controllers\Api\Inventory\MarketTransferController;
@@ -31,6 +32,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/dashboard/summary', [DashboardController::class, 'summary']);
         Route::get('/dashboard/recent-transactions', [DashboardController::class, 'recentTransactions']);
         Route::get('/dashboard/low-stock', [DashboardController::class, 'lowStock']);
+        Route::get('/dashboard/market-stock', [DashboardController::class, 'marketStock']);
     });
 
     // ── Master Data — Read ────────────────────────────────────────────────────
@@ -75,6 +77,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('can:products.manage')->group(function () {
         Route::post('/products', [ProductController::class, 'store']);
         Route::put('/products/{product}', [ProductController::class, 'update']);
+        Route::delete('/products/{product}', [ProductController::class, 'destroy']);
         Route::patch('/products/{product}/status', [ProductController::class, 'setStatus']);
     });
 
@@ -114,6 +117,16 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/reports/sales',     [ReportController::class, 'sales']);
         Route::get('/reports/profit',    [ReportController::class, 'profit']);
         Route::get('/reports/{report}/export', [ReportController::class, 'export']);
+    });
+
+    // ── Finance: Expense Categories & Expenses ────────────────────────────────
+    Route::middleware('can:finance.view')->group(function () {
+        Route::get('/expense-categories',          [ExpenseController::class, 'indexCategories']);
+        Route::post('/expense-categories',         [ExpenseController::class, 'storeCategory']);
+        Route::get('/expenses',                    [ExpenseController::class, 'index']);
+        Route::post('/expenses',                   [ExpenseController::class, 'store']);
+        Route::put('/expenses/{expense}',          [ExpenseController::class, 'update']);
+        Route::delete('/expenses/{expense}',       [ExpenseController::class, 'destroy']);
     });
 
     // ── Settings — user management (super_admin only) ─────────────────────────

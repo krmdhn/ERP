@@ -169,3 +169,20 @@ body {
     display: none !important;
   }
 }
+
+/* Micro-interactions (stage 7) */
+.ui-btn, .ui-nav, .ui-card { transition: background-color .18s, color .18s, border-color .18s, box-shadow .18s, translate .18s, scale .12s; }
+
+.ui-btn:not(:disabled):hover { translate: 0 -1px; box-shadow: var(--shadow-md); }
+
+.ui-btn:not(:disabled):active { translate: 0 0; scale: .97; }
+
+.ui-nav:hover { translate: 3px 0; }
+
+.ui-card:hover { translate: 0 -2px; box-shadow: var(--shadow-md); }
+
+.ui-page { animation: ui-in .22s ease-out backwards; }
+
+.ui-modal { animation: ui-in .18s ease-out backwards; }
+
+@keyframes ui-in { from { opacity: 0; translate: 0 6px; } }

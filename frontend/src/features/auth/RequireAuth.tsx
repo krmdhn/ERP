@@ -11,14 +11,13 @@
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { AccessDeniedPage } from './AccessDeniedPage'
-import { useAuth } from './AuthContext'
+import { useAuth } from './useAuth'
 import type { Permission } from '@/types'
 
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const { session, isHydrated, isAuthenticating } = useAuth()
+  const { session, isHydrated, isAuthenticating, hasPermission } = useAuth()
   const location = useLocation()
 
-  // Still waiting for GET /api/auth/me to complete — don't redirect yet.
   if (!isHydrated || isAuthenticating) {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -30,6 +29,20 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (!session) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
+
+  // Admin (no finance.view) must stay inside /pasar or /settings/profile
+  const isAdmin = !hasPermission('finance.view')
+  if (isAdmin) {
+    const { pathname } = location
+    const allowed =
+      pathname.startsWith('/pasar') ||
+      pathname.startsWith('/settings/profile') ||
+      pathname === '/login'
+    if (!allowed) {
+      return <Navigate to="/pasar" replace />
+    }
+  }
+
   return <>{children}</>
 }
 

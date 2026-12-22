@@ -1,32 +1,46 @@
-/** Dashboard data shapes (PRD section 6.2). API PENDING. */
-
 export type DashboardPeriod = 'today' | 'last7' | 'last30' | 'custom'
+export type DashboardLocation = 'gudang' | 'pasar'
 
 export interface DashboardRange {
   period: DashboardPeriod
-  /** ISO date (yyyy-MM-dd), required for the custom period. */
   from?: string
   to?: string
+  location?: DashboardLocation
 }
 
-export interface DashboardSummary {
+/** Gudang summary (location=gudang) */
+export interface GudangSummary {
+  location: 'gudang'
   totalProducts: number
-  /** Total available stock across products, in base units. */
   totalAvailableStock: number
-  purchasesCount: number
-  salesCount: number
   lowStockCount: number
+  transferToMarketToday: number
+  salesCount: number
   salesTotalAmount: number
+  purchasesCount: number
   purchasesTotalAmount: number
-  /** Stock movement totals for the selected range, base units. */
   movementIn: number
   movementOut: number
   movementAdjustment: number
-  /** Laba penjualan rentang terpilih — hanya jika finance.view. */
+  /** finance.view only */
   todayProfit?: number
-  /** Total nilai persediaan (SUM qty * avg_cost) — hanya jika finance.view. */
+  /** finance.view only */
   totalInventoryValue?: number
 }
+
+/** Pasar summary (location=pasar) */
+export interface PasarSummary {
+  location: 'pasar'
+  totalMarketStock: number
+  salesCount: number
+  salesTotalAmount: number
+  /** finance.view only */
+  todayProfit?: number
+  /** finance.view only */
+  totalMarketValue?: number
+}
+
+export type DashboardSummary = GudangSummary | PasarSummary
 
 export interface DashboardRecentTransaction {
   id: number
@@ -36,6 +50,7 @@ export interface DashboardRecentTransaction {
   party: string
   totalAmount: number
   status: string
+  location?: string
 }
 
 export interface DashboardLowStockProduct {
@@ -45,4 +60,15 @@ export interface DashboardLowStockProduct {
   availableStock: number
   baseUnit: string
   minimumStock: number
+}
+
+export interface MarketStockRow {
+  productId: number
+  sku: string
+  name: string
+  categoryName: string
+  marketStock: number
+  baseUnit: string
+  /** finance.view only */
+  marketAvgCost?: number
 }

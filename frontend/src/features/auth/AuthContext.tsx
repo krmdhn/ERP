@@ -1,5 +1,5 @@
 /**
- * Authentication context (PRD section 6.1).
+ * Authentication provider (PRD section 6.1).
  *
  * Session lifecycle:
  * - On mount: attempt to hydrate from backend via GET /api/auth/me so that
@@ -7,12 +7,13 @@
  *   Sanctum cookie is still valid (BUG-003/014 fix).
  * - In mock mode: no hydration call — mock auth is always in-memory only.
  * - Session lives in memory; no token in localStorage (PRD section 10).
+ *
+ * Context object dan hook useAuth dipisah ke file authContext.ts / useAuth.ts
+ * agar file komponen ini hanya mengekspor komponen (fast-refresh).
  */
 
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useState,
@@ -22,27 +23,12 @@ import { env } from '@/config'
 import { getAuthService } from '@/services'
 import { apiRequest, ApiError } from '@/api'
 import type { AuthSession, LoginCredentials, Permission, User } from '@/types'
-
-interface AuthContextValue {
-  session: AuthSession | null
-  /** True while the initial hydration OR a login/logout call is in-flight. */
-  isAuthenticating: boolean
-  /** True after the initial hydration attempt has completed (success or fail). */
-  isHydrated: boolean
-  error: string | null
-  login: (credentials: LoginCredentials) => Promise<boolean>
-  logout: () => Promise<void>
-  hasPermission: (permission: Permission) => boolean
-  /** Clear any displayed error message. */
-  clearError: () => void
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null)
+import { AuthContext, type AuthContextValue } from './authStore'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null)
-  const [isAuthenticating, setIsAuthenticating] = useState(!env.useMock) // true during hydration
-  const [isHydrated, setIsHydrated] = useState(env.useMock) // mock: already "hydrated"
+  const [isAuthenticating, setIsAuthenticating] = useState(!env.useMock)
+  const [isHydrated, setIsHydrated] = useState(env.useMock)
   const [error, setError] = useState<string | null>(null)
 
   // ── BUG-003/014 fix: hydrate session on mount ──────────────────────────────
@@ -57,14 +43,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       .catch((err) => {
         if (cancelled) return
-        // 401 = no active session — not an error, just not logged in
-        if (err instanceof ApiError && err.status === 401) {
-          setSession(null)
-        } else if (err instanceof ApiError && err.status === 'NETWORK') {
-          // Network unavailable — show retry message, stay on loading until hydrated
+        if (err instanceof ApiError && err.status === 'NETWORK') {
           setError('Koneksi ke server gagal. Periksa jaringan Anda.')
+          return
         }
-        // Other errors: treat as unauthenticated
         setSession(null)
       })
       .finally(() => {
@@ -100,7 +82,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await getAuthService().logout()
     } finally {
-      // In-memory session is always cleared, even if the backend call fails.
       setSession(null)
     }
   }, [])
@@ -113,7 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const clearError = useCallback(() => setError(null), [])
 
-  const value = useMemo(
+  const value = useMemo<AuthContextValue>(
     () => ({
       session,
       isAuthenticating,
@@ -128,12 +109,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-}
-
-export function useAuth(): AuthContextValue {
-  const ctx = useContext(AuthContext)
-  if (!ctx) {
-    throw new Error('useAuth must be used within <AuthProvider>')
-  }
-  return ctx
 }

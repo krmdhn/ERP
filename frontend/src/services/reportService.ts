@@ -18,12 +18,15 @@ import type { MovementRow, ReportFilter, SalesReportRow, StockRow } from '@/type
 export type ReportName = 'stock' | 'movements' | 'sales' | 'profit'
 
 export interface ProfitMonthRow {
-  month: string         // 'YYYY-MM'
+  month: string
   revenue: number
   cogs: number
   profit: number
+  expenses: number
+  netProfit: number
   noModalCount: number
   noModalRevenue: number
+  expensesByCategory: Record<string, number>
 }
 
 export interface ProfitReportResult {
@@ -31,6 +34,9 @@ export interface ProfitReportResult {
   totalRevenue: number
   totalCogs: number
   totalProfit: number
+  totalExpenses: number
+  totalNetProfit: number
+  expensesByCategory: Record<string, number>
 }
 
 export interface StockReportResult {
@@ -115,19 +121,22 @@ class MockReportService implements ReportService {
       if (so.status !== 'COMPLETED') continue
       if (!inRange(so.date, filter)) continue
       if (filter.customerId && so.customerId !== filter.customerId) continue
+      if (filter.location && ((so as any).location ?? 'gudang') !== filter.location) continue
       for (const item of so.items) {
         const product = products.find((p) => p.id === item.productId)
         if (filter.productId  && item.productId !== filter.productId) continue
         if (filter.categoryId && product?.categoryId !== filter.categoryId) continue
         rows.push({
-          date:         so.date,
-          salesNumber:  so.salesNumber,
-          customerName: customers.find((c) => c.id === so.customerId)?.name ?? '—',
-          productName:  product?.name ?? '—',
-          quantity:     item.quantity,
-          unit:         units.find((u) => u.id === item.unitId)?.abbreviation ?? '?',
-          sellingPrice: item.sellingPrice,
-          subtotal:     item.subtotal,
+          date:          so.date,
+          salesNumber:   so.salesNumber,
+          customerName:  customers.find((c) => c.id === so.customerId)?.name ?? '—',
+          location:      (so as any).location ?? 'gudang',
+          locationLabel: (so as any).location === 'pasar' ? 'Terjual di Pasar' : 'Terjual di Gudang',
+          productName:   product?.name ?? '—',
+          quantity:      item.quantity,
+          unit:          units.find((u) => u.id === item.unitId)?.abbreviation ?? '?',
+          sellingPrice:  item.sellingPrice,
+          subtotal:      item.subtotal,
         })
       }
     }
@@ -171,8 +180,7 @@ class ApiReportService implements ReportService {
   async profitReport(filter: ReportFilter): Promise<ProfitReportResult> {
     const res = await apiRequest<{ data: ProfitReportResult }>('/api/reports/profit', { params: this.params(filter) })
     return res.data
-  }
-  /**
+  }  /**
    * Unduh file export dari backend.
    * Gunakan native fetch (bukan apiRequest) agar bisa membaca Blob response.
    * credentials:'include' dikirim agar session cookie Sanctum disertakan.
@@ -207,6 +215,7 @@ class ApiReportService implements ReportService {
       customer_id:   filter.customerId,
       customer_name: filter.customerName,
       product_id:    filter.productId,
+      location:      filter.location,
     }
   }
 
@@ -218,6 +227,7 @@ class ApiReportService implements ReportService {
     if (filter.customerId)   out.customer_id   = String(filter.customerId)
     if (filter.customerName) out.customer_name = filter.customerName
     if (filter.productId)    out.product_id    = String(filter.productId)
+    if (filter.location)     out.location      = filter.location
     return out
   }
 }

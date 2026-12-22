@@ -61,7 +61,7 @@ class SalesFlowTest extends TestCase
     public function test_sales_post_decreases_stock_and_creates_invoice(): void
     {
         [$product, $customer] = $this->seedStock(100);
-        $this->actingAsApi($this->createUser('admin'));
+        $this->actingAsApi($this->createUser('super_admin', ['email' => 'sa-sales@test.local']));
 
         $soId = $this->postJson('/api/sales', $this->salesPayload($product, $customer, 5))
             ->json('data.id');
@@ -80,7 +80,7 @@ class SalesFlowTest extends TestCase
     public function test_overselling_prevented(): void
     {
         [$product, $customer] = $this->seedStock(10);
-        $this->actingAsApi($this->createUser('admin'));
+        $this->actingAsApi($this->createUser('super_admin', ['email' => 'sa-over@test.local']));
 
         $soId = $this->postJson('/api/sales', $this->salesPayload($product, $customer, 50))
             ->json('data.id');
@@ -96,7 +96,7 @@ class SalesFlowTest extends TestCase
     public function test_sequential_sales_numbers_and_invoices(): void
     {
         [$product, $customer] = $this->seedStock(100);
-        $this->actingAsApi($this->createUser('admin'));
+        $this->actingAsApi($this->createUser('super_admin', ['email' => 'sa-seq@test.local']));
         $year = now()->year;
 
         $a = $this->postJson('/api/sales', $this->salesPayload($product, $customer, 1, ['post' => true]))
@@ -115,7 +115,7 @@ class SalesFlowTest extends TestCase
     public function test_sales_cancel_draft_only(): void
     {
         [$product, $customer] = $this->seedStock(100);
-        $this->actingAsApi($this->createUser('admin'));
+        $this->actingAsApi($this->createUser('super_admin', ['email' => 'sa-cancel@test.local']));
 
         $soId = $this->postJson('/api/sales', $this->salesPayload($product, $customer, 5))
             ->json('data.id');
@@ -133,7 +133,7 @@ class SalesFlowTest extends TestCase
     public function test_invoice_endpoint_requires_completed_status(): void
     {
         [$product, $customer] = $this->seedStock(100);
-        $this->actingAsApi($this->createUser('admin'));
+        $this->actingAsApi($this->createUser('super_admin', ['email' => 'sa-inv@test.local']));
 
         $soId = $this->postJson('/api/sales', $this->salesPayload($product, $customer, 5))
             ->json('data.id');

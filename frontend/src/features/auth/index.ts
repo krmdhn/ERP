@@ -1,4 +1,6 @@
-export { AuthProvider, useAuth } from './AuthContext'
+export { AuthProvider } from './AuthContext'
 export { RequireAuth, RequirePermission } from './RequireAuth'
 export { LoginPage } from './LoginPage'
 export { AccessDeniedPage } from './AccessDeniedPage'
+export { ChooseModulePage } from './ChooseModulePage'
+export { useAuth } from './useAuth'

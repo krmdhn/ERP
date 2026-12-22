@@ -39,8 +39,15 @@ export function Modal({
   size = 'md',
 }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
+  const onCloseRef = useRef(onClose)
   const titleId = useId()
   const descriptionId = useId()
+
+  // Simpan onClose terbaru tanpa membuat efek utama re-run (bug: fokus lompat
+  // ke tombol tutup setelah satu huruf karena onClose baru tiap render).
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
 
   useEffect(() => {
     if (!open) return
@@ -62,7 +69,7 @@ export function Modal({
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         event.stopPropagation()
-        onClose()
+        onCloseRef.current()
         return
       }
       if (event.key === 'Tab') {
@@ -95,7 +102,7 @@ export function Modal({
       document.body.style.overflow = previousOverflow
       previouslyFocused?.focus()
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
 
@@ -113,7 +120,7 @@ export function Modal({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className={`flex max-h-[90vh] w-full flex-col rounded-t-xl bg-white shadow-lg sm:rounded-xl ${sizeClasses[size]}`}
+        className={`ui-modal flex max-h-[90vh] w-full flex-col rounded-t-xl bg-white shadow-lg sm:rounded-xl ${sizeClasses[size]}`}
       >
         <header className="flex items-start justify-between gap-4 border-b border-neutral-200 px-5 py-4">
           <div>

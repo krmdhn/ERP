@@ -5,9 +5,9 @@
  * Harga saat ini ditampilkan sebagai nilai awal dari data produk.
  */
 
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { PageHeader } from '@/components/shared'
-import { Button, Input, Select } from '@/components/ui'
+import { Button, Input, NumberInput, Select } from '@/components/ui'
 import { formatRupiah } from '@/lib'
 import { useProducts, useProduct, useUnits, useSuppliers } from '@/hooks/useMaster'
 import { useStockIn } from '@/hooks/useInventory'
@@ -29,9 +29,7 @@ export function StockInPage() {
   const [costPrice, setCostPrice] = useState('')
   const [supplierId, setSupplierId] = useState<number | ''>('')
   const [notes, setNotes]         = useState('')
-  const [pricePcs, setPricePcs]   = useState('')
-  const [priceLusin, setPriceLusin] = useState('')
-  const [priceKodi, setPriceKodi]   = useState('')
+  const [priceOverrides, setPriceOverrides] = useState<{ pcs?: string; lusin?: string; kodi?: string }>({})
   const [success, setSuccess]     = useState<string | null>(null)
   const [error, setError]         = useState<string | null>(null)
 
@@ -41,23 +39,23 @@ export function StockInPage() {
   const suppliersQuery = useSuppliers({ pageSize: 50 })
   const stockIn        = useStockIn()
 
-  // Pre-fill current prices when product changes
-  useEffect(() => {
-    if (!detailQuery.data) return
-    const prices = detailQuery.data.prices
+  // Prefill harga jual — derived saat render (nilai default dari master produk),
+  // override lokal hanya jika user mengetik. Tanpa setState di dalam effect.
+  const priceDefaults = (() => {
+    if (!detailQuery.data) return { pcs: '', lusin: '', kodi: '' }
     const allUnits = unitsQuery.data ?? []
-
-    const price = (abbr: string) => {
+    const priceOf = (abbr: string) => {
       const unit = allUnits.find((u) => u.abbreviation === abbr)
       if (!unit) return ''
-      const p = prices.find((x) => x.unitId === unit.id && x.priceType === 'sale')
+      const p = detailQuery.data!.prices.find((x) => x.unitId === unit.id && x.priceType === 'sale')
       return p ? String(p.amount) : ''
     }
+    return { pcs: priceOf('pcs'), lusin: priceOf('lusin'), kodi: priceOf('kodi') }
+  })()
 
-    setPricePcs(price('pcs'))
-    setPriceLusin(price('lusin'))
-    setPriceKodi(price('kodi'))
-  }, [detailQuery.data, unitsQuery.data])
+  const pricePcs   = priceOverrides.pcs   ?? priceDefaults.pcs
+  const priceLusin = priceOverrides.lusin ?? priceDefaults.lusin
+  const priceKodi  = priceOverrides.kodi  ?? priceDefaults.kodi
 
   const resolveUnitId = (): number | null => {
     const allUnits = unitsQuery.data ?? []
@@ -74,7 +72,10 @@ export function StockInPage() {
     if (!unitId) { setError('Satuan tidak ditemukan.'); return }
     const qty = parseFloat(quantity)
     if (!qty || qty <= 0) { setError('Jumlah harus lebih dari nol.'); return }
-    if (costPrice !== '' && parseFloat(costPrice) < 0.0001) { setError('Harga modal minimal 0.0001 jika diisi.'); return }
+    if (costPrice === '' || parseFloat(costPrice) <= 0) {
+      setError('Harga modal wajib diisi dan harus lebih dari nol.')
+      return
+    }
 
     stockIn.mutate(
       {
@@ -125,6 +126,7 @@ export function StockInPage() {
           onChange={(e) => {
             setProductId(e.target.value === '' ? '' : Number(e.target.value))
             setSuccess(null)
+            setPriceOverrides({})
           }}
           options={productOptions}
         />
@@ -144,25 +146,20 @@ export function StockInPage() {
         />
 
         {/* Jumlah */}
-        <Input
+        <NumberInput
           label={`Jumlah (${unitAbbr})`}
-          type="number"
-          min="0.001"
-          step="1"
           required
           value={quantity}
           onChange={(e) => setQuantity(e.target.value)}
         />
 
-        {/* Harga modal */}
-        <Input
-          label={`Harga Modal per ${unitAbbr} (Rp) (opsional)`}
-          type="number"
-          min="0.0001"
-          step="0.0001"
+        {/* Harga modal — wajib */}
+        <NumberInput
+          label={`Harga Modal per ${unitAbbr} (Rp)`}
+          required
           value={costPrice}
           onChange={(e) => setCostPrice(e.target.value)}
-          placeholder="mis. 2500 — kosongkan jika tidak diubah"
+          placeholder="mis. 2500"
         />
 
         {/* Supplier */}
@@ -185,28 +182,22 @@ export function StockInPage() {
             Harga Jual (opsional — kosongkan jika tidak diubah)
           </legend>
           <div className="mt-3 flex flex-col gap-3">
-            <Input
+            <NumberInput
               label="Harga Satuan / pcs (Rp)"
-              type="number"
-              min="0"
               value={pricePcs}
-              onChange={(e) => setPricePcs(e.target.value)}
+              onChange={(e) => setPriceOverrides((o) => ({ ...o, pcs: e.target.value }))}
               placeholder={pricePcs ? formatRupiah(parseFloat(pricePcs)) : '—'}
             />
-            <Input
+            <NumberInput
               label="Harga Lusin (Rp)"
-              type="number"
-              min="0"
               value={priceLusin}
-              onChange={(e) => setPriceLusin(e.target.value)}
+              onChange={(e) => setPriceOverrides((o) => ({ ...o, lusin: e.target.value }))}
               placeholder={priceLusin ? formatRupiah(parseFloat(priceLusin)) : '—'}
             />
-            <Input
+            <NumberInput
               label="Harga Kodi (Rp)"
-              type="number"
-              min="0"
               value={priceKodi}
-              onChange={(e) => setPriceKodi(e.target.value)}
+              onChange={(e) => setPriceOverrides((o) => ({ ...o, kodi: e.target.value }))}
               placeholder={priceKodi ? formatRupiah(parseFloat(priceKodi)) : '—'}
             />
           </div>

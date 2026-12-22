@@ -1,49 +1,54 @@
-/**
- * Breadcrumb navigation derived from the current route path.
- * Labels come from the nav definition; unknown segments fall back to
- * their raw value (e.g. purchase numbers on detail pages).
- */
-
 import { Fragment } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
-import { NAV_GROUPS } from './navigation'
+import { GUDANG_NAV_GROUPS, PASAR_NAV_GROUPS } from './navigation'
 
-const LABELS: Record<string, string> = Object.fromEntries(
-  NAV_GROUPS.flatMap((g) => g.items.map((item) => [item.path, item.label])),
-)
+function buildLabelMap() {
+  const map: Record<string, string> = {}
+  for (const g of [...GUDANG_NAV_GROUPS, ...PASAR_NAV_GROUPS]) {
+    for (const item of g.items) {
+      map[item.path] = item.label
+    }
+  }
+  return map
+}
+
+const LABELS = buildLabelMap()
 
 const TOP_LABELS: Record<string, string> = {
   dashboard: 'Dashboard',
-  master: 'Master Data',
+  pasar:     'Pasar',
+  master:    'Master Data',
   inventory: 'Inventory',
-  purchases: 'Pembelian',
-  sales: 'Penjualan',
-  reports: 'Laporan',
-  integrations: 'Integrasi',
-  settings: 'Pengaturan',
+  sales:     'Penjualan',
+  reports:   'Laporan',
+  settings:  'Pengaturan',
+  expenses:  'Biaya Operasional',
+  pilih:     'Pilih Modul',
 }
 
-function labelFor(segment: string, fullPath: string, index: number): string {
-  if (index === 0) return TOP_LABELS[segment] ?? LABELS[`/${segment}`] ?? segment
-  const partial = `/${fullPath.split('/').slice(0, index + 1).join('/')}`
-  return LABELS[partial] ?? decodeURIComponent(segment)
+function labelFor(segment: string, segments: string[], index: number): string {
+  const full = '/' + segments.slice(0, index + 1).join('/')
+  if (LABELS[full]) return LABELS[full]
+  if (index === 0) return TOP_LABELS[segment] ?? segment
+  return decodeURIComponent(segment)
 }
 
 export function Breadcrumbs() {
   const { pathname } = useLocation()
-  const segments = pathname.split('/').filter(Boolean)
+  const segments     = pathname.split('/').filter(Boolean)
+  const homeHref     = pathname.startsWith('/pasar') ? '/pasar' : '/dashboard'
 
   return (
     <nav aria-label="Breadcrumb" className="mb-4">
       <ol className="flex flex-wrap items-center gap-1 text-xs text-neutral-500">
         <li>
-          <Link to="/dashboard" className="hover:text-primary-700">
+          <Link to={homeHref} className="hover:text-primary-700">
             Beranda
           </Link>
         </li>
         {segments.map((segment, i) => {
-          const partial = `/${segments.slice(0, i + 1).join('/')}`
+          const partial = '/' + segments.slice(0, i + 1).join('/')
           return (
             <Fragment key={partial}>
               <li aria-hidden="true" className="text-neutral-300">
@@ -52,11 +57,11 @@ export function Breadcrumbs() {
               <li>
                 {i === segments.length - 1 ? (
                   <span aria-current="page" className="font-medium text-neutral-700">
-                    {labelFor(segment, pathname, i)}
+                    {labelFor(segment, segments, i)}
                   </span>
                 ) : (
                   <Link to={partial} className="hover:text-primary-700">
-                    {labelFor(segment, pathname, i)}
+                    {labelFor(segment, segments, i)}
                   </Link>
                 )}
               </li>

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api\Inventory;
 
 use App\Http\Controllers\Controller;
-use App\Models\StockBalance;
 use App\Models\StockMovement;
 use App\Services\DecimalService;
 use App\Services\InventoryService;
@@ -14,16 +13,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * POST /api/inventory/market (permission: inventory.adjust.approve)
  *
- * Stok keluar ke pasar / kembali dari pasar tanpa membuat sales order.
+ * direction "out"    → stok gudang berkurang, stok pasar bertambah  (movement OUT)
+ * direction "return" → stok pasar berkurang,  stok gudang bertambah (movement RETURN)
  *
- * direction "out"    → stok berkurang (movement OUT), nomor PSR-YYYYMMDD-NNN
- * direction "return" → stok bertambah (movement RETURN), nomor PSR-YYYYMMDD-NNN
- *
- * Return validation: total kembali tidak boleh melebihi total yang sudah keluar
- * untuk produk tersebut (reference_type = 'market', movement_type = 'OUT' vs 'RETURN').
- *
- * Faktor konversi selalu dari abbreviation: pcs=1, lusin=12, kodi=20.
- * reference_type = 'market' (bukan 'adjustment') agar bisa difilter terpisah.
+ * Nomor referensi: PSR-YYYYMMDD-NNN
  */
 class MarketTransferController extends Controller
 {
@@ -43,72 +36,29 @@ class MarketTransferController extends Controller
         $conversionFactor = (float) $this->abbreviationToFactor($unitModel->abbreviation);
         $quantityBase     = (float) DecimalService::qtyMul($v['quantity'], $conversionFactor);
 
-        DB::transaction(function () use ($v, $unitModel, $conversionFactor, $quantityBase, $request) {
+        $referenceNumber = null;
+
+        DB::transaction(function () use ($v, $unitModel, $conversionFactor, $quantityBase, $request, &$referenceNumber) {
             $referenceNumber = $this->nextReference();
 
-            if ($v['direction'] === 'out') {
-                // Kurangi stok — decreaseStock lempar RuntimeException jika minus
-                $this->inventory->decreaseStock(
-                    productId:        (int) $v['product_id'],
-                    quantityBase:     $quantityBase,
-                    referenceNumber:  $referenceNumber,
-                    referenceType:    'adjustment',
-                    quantity:         (float) $v['quantity'],
-                    unitId:           (int) $v['unit_id'],
-                    conversionFactor: $conversionFactor,
-                    createdBy:        $request->user()->id,
-                    description:      $v['notes'] ?? 'Keluar ke pasar',
-                );
-            } else {
-                // direction = return: validasi tidak melebihi total out - total return
-                $totalOut = (float) StockMovement::where('product_id', $v['product_id'])
-                    ->where('reference_type', 'adjustment')
-                    ->where('movement_type', 'OUT')
-                    ->where('reference_number', 'LIKE', 'PSR-%')
-                    ->sum('quantity_base');
-
-                $totalReturn = (float) StockMovement::where('product_id', $v['product_id'])
-                    ->where('reference_type', 'adjustment')
-                    ->where('movement_type', 'RETURN')
-                    ->where('reference_number', 'LIKE', 'PSR-%')
-                    ->sum('quantity_base');
-
-                $maxReturn = bcsub((string) $totalOut, (string) $totalReturn, DecimalService::QUANTITY_SCALE);
-
-                if (bccomp((string) $quantityBase, $maxReturn, DecimalService::QUANTITY_SCALE) > 0) {
-                    $productName = \App\Models\Product::find($v['product_id'])?->name ?? "Produk #{$v['product_id']}";
-                    throw new \InvalidArgumentException(
-                        "Jumlah kembali melebihi sisa yang ada di pasar. " .
-                        "Tersedia di pasar: " . number_format((float) $maxReturn, 4) . " satuan dasar " .
-                        "(produk: {$productName})."
-                    );
-                }
-
-                $this->inventory->increaseStock(
-                    productId:        (int) $v['product_id'],
-                    quantityBase:     $quantityBase,
-                    referenceNumber:  $referenceNumber,
-                    referenceType:    'adjustment',
-                    quantity:         (float) $v['quantity'],
-                    unitId:           (int) $v['unit_id'],
-                    conversionFactor: $conversionFactor,
-                    createdBy:        $request->user()->id,
-                    description:      $v['notes'] ?? 'Kembali dari pasar',
-                    movementType:     'RETURN',
-                );
-            }
+            $this->inventory->transfer(
+                productId:        (int)   $v['product_id'],
+                quantityBase:     $quantityBase,
+                direction:                $v['direction'],
+                referenceNumber:          $referenceNumber,
+                unitId:           (int)   $v['unit_id'],
+                quantity:         (float) $v['quantity'],
+                conversionFactor:         $conversionFactor,
+                createdBy:                $request->user()->id,
+                description:              $v['notes'] ?? null,
+            );
         });
-
-        $lastRef = StockMovement::where('product_id', $v['product_id'])
-            ->where('reference_type', 'market')
-            ->orderByDesc('id')
-            ->value('reference_number');
 
         return response()->json([
             'message'         => $v['direction'] === 'out'
                 ? 'Stok berhasil dicatat keluar ke pasar.'
                 : 'Stok berhasil dicatat kembali dari pasar.',
-            'referenceNumber' => $lastRef,
+            'referenceNumber' => $referenceNumber,
         ], 201);
     }
 
@@ -126,7 +76,7 @@ class MarketTransferController extends Controller
         $today  = now()->format('Ymd');
         $prefix = "PSR-{$today}-";
 
-        $last = StockMovement::where('reference_number', 'LIKE', "{$prefix}%")
+        $last = StockMovement::where('reference_number', 'like', "{$prefix}%")
             ->orderByDesc('reference_number')
             ->value('reference_number');
 

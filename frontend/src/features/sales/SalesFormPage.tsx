@@ -1,25 +1,21 @@
 /**
- * Form penjualan (PRD 6.9): multi-baris, stok tersedia ditampilkan.
- *
- * Harga jual ditentukan oleh backend (backend price authority, task §2).
- * Frontend menampilkan harga dari master produk sebagai preview —
- * harga aktual yang berlaku dikonfirmasi dan disimpan oleh backend.
- * Frontend TIDAK mengirim selling_price ke API.
- *
- * finance.view: tampilkan harga modal per satuan (avg_cost × faktor konversi)
- * sebagai info margin — tidak dikirim ke backend.
+ * Form penjualan: pilih lokasi (Gudang/Pasar), multi-baris produk.
+ * Stok, peringatan, dan modal mengikuti lokasi yang dipilih.
+ * ?location=pasar pada URL mengisi nilai awal lokasi.
  */
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/shared'
-import { Button, Input, Select, Textarea } from '@/components/ui'
+import { Button, Input, NumberInput, Select, Textarea } from '@/components/ui'
 import { formatNumberId, formatRupiah, todayIso } from '@/lib'
 import { useAuth } from '@/features'
 import { useProduct, useProducts, useUnits } from '@/hooks/useMaster'
 import { useCreateSale } from '@/hooks/useTransactions'
 import { useStockRows } from '@/hooks/useInventory'
 import type { SalesItemInput } from '@/types'
+
+type SalesLocation = 'gudang' | 'pasar'
 
 interface Line {
   key: number
@@ -34,12 +30,14 @@ function LineEditor({
   line,
   productOptions,
   canFinance,
+  location,
   onChange,
   onRemove,
 }: {
   line: Line
   productOptions: Array<{ value: string; label: string }>
   canFinance: boolean
+  location: SalesLocation
   onChange: (patch: Partial<Line>) => void
   onRemove: () => void
 }) {
@@ -56,7 +54,6 @@ function LineEditor({
     return { value: String(pu.unitId), label: `${u?.name ?? '?'} (×${pu.conversionFactor})` }
   })
 
-  // Preview harga jual dari master — backend konfirmasi harga aktual saat posting
   const previewPrice =
     line.unitId !== ''
       ? detail.data?.prices.find(
@@ -71,29 +68,37 @@ function LineEditor({
 
   const estimatedSubtotal = previewPrice !== undefined ? qty * previewPrice : null
 
-  // Harga modal per satuan terpilih = avgCost (per pcs) × faktor konversi
-  // Hanya tampil jika finance.view, avgCost ada, dan satuan dipilih
-  const avgCostPerPcs = stock?.avgCost ?? 0
+  // Stok dan modal bergantung lokasi
+  const availableForLocation =
+    location === 'pasar'
+      ? (stock?.marketStock ?? 0)
+      : (stock?.availableStock ?? 0)
+
+  const avgCostForLocation =
+    canFinance
+      ? location === 'pasar'
+        ? (stock?.marketAvgCost ?? 0)
+        : (stock?.avgCost ?? 0)
+      : 0
+
   const modalPerSatuan =
-    canFinance && avgCostPerPcs > 0 && factor !== null
-      ? avgCostPerPcs * factor
+    canFinance && avgCostForLocation > 0 && factor !== null
+      ? avgCostForLocation * factor
       : null
 
-  // Estimasi margin = harga jual - harga modal (per satuan terpilih)
   const marginPerSatuan =
     modalPerSatuan !== null && previewPrice !== undefined
       ? previewPrice - modalPerSatuan
       : null
 
   const insufficient =
-    stock && baseQty !== null ? baseQty > stock.availableStock : false
+    stock && baseQty !== null ? baseQty > availableForLocation : false
 
   const noPriceWarning =
     line.unitId !== '' && detail.data !== undefined && previewPrice === undefined
 
   return (
     <li className="rounded-md border border-neutral-200 bg-white p-3">
-      {/* Baris 1: input fields */}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-[2fr_1.2fr_0.8fr_auto] sm:items-end">
         <Select
           label="Produk"
@@ -116,10 +121,8 @@ function LineEditor({
           }
           options={unitOptions}
         />
-        <Input
+        <NumberInput
           label="Jumlah"
-          type="number"
-          min="1"
           value={line.quantity}
           onChange={(e) => onChange({ quantity: e.target.value })}
         />
@@ -135,18 +138,18 @@ function LineEditor({
         </Button>
       </div>
 
-      {/* Baris 2: info ringkas */}
       {(line.productId !== '' || line.unitId !== '') && (
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-neutral-100 pt-2 text-xs">
-          {/* Stok */}
+          {/* Stok sesuai lokasi */}
           <span className="text-neutral-500">
-            Stok:{' '}
+            Stok {location === 'pasar' ? 'pasar' : 'gudang'}:{' '}
             <span className="font-medium text-neutral-700">
-              {stock ? `${formatNumberId(stock.availableStock)} ${stock.baseUnit}` : '—'}
+              {stock
+                ? `${formatNumberId(availableForLocation)} ${stock.baseUnit}`
+                : '—'}
             </span>
           </span>
 
-          {/* Harga jual */}
           {line.unitId !== '' && (
             <span className="text-neutral-500">
               Harga jual:{' '}
@@ -156,7 +159,6 @@ function LineEditor({
             </span>
           )}
 
-          {/* Kuantitas dasar */}
           {baseQty !== null && (
             <span className="text-neutral-500">
               Dasar:{' '}
@@ -164,14 +166,12 @@ function LineEditor({
             </span>
           )}
 
-          {/* Estimasi subtotal */}
           {estimatedSubtotal !== null && (
             <span className="font-semibold text-neutral-900">
               ≈ {formatRupiah(estimatedSubtotal)}
             </span>
           )}
 
-          {/* Harga modal + margin — hanya finance.view */}
           {canFinance && line.unitId !== '' && (
             <>
               <span className="text-neutral-500">
@@ -197,12 +197,13 @@ function LineEditor({
             </>
           )}
 
-          {/* Peringatan */}
           {noPriceWarning && (
             <span className="font-semibold text-warning-700">⚠ Harga jual belum dikonfigurasi</span>
           )}
           {insufficient && (
-            <span className="font-semibold text-destructive-600">⚠ Stok tidak cukup</span>
+            <span className="font-semibold text-destructive-600">
+              ⚠ Stok {location === 'pasar' ? 'pasar' : 'gudang'} tidak cukup
+            </span>
           )}
         </div>
       )}
@@ -210,21 +211,32 @@ function LineEditor({
   )
 }
 
-export function SalesFormPage() {
+export function SalesFormPage({ location: lockedLocation }: { location?: 'gudang' | 'pasar' }) {
   const navigate          = useNavigate()
+  const [searchParams]    = useSearchParams()
   const { hasPermission } = useAuth()
+
+  const isPasar      = lockedLocation === 'pasar'
+  const basePath     = isPasar ? '/pasar/penjualan' : '/sales'
+  const listPath     = basePath
+  const locationLocked = !!lockedLocation
+
+  const initialLocation = lockedLocation
+    ?? ((searchParams.get('location') === 'pasar' ? 'pasar' : 'gudang') as SalesLocation)
+
   const [customerName, setCustomerName] = useState('')
-  const [date, setDate]             = useState(todayIso())
-  const [notes, setNotes]           = useState('')
-  const [lines, setLines]           = useState<Line[]>([
+  const [date, setDate]       = useState(todayIso())
+  const [notes, setNotes]     = useState('')
+  const [location, setLocation] = useState<SalesLocation>(initialLocation)
+  const [lines, setLines]     = useState<Line[]>([
     { key: lineSeq++, productId: '', unitId: '', quantity: '' },
   ])
   const [error, setError] = useState<string | null>(null)
 
-  const productsQuery  = useProducts({ pageSize: 100, status: 'active' })
-  const create         = useCreateSale()
-  const canManage      = hasPermission('sales.manage')
-  const canFinance     = hasPermission('finance.view')
+  const productsQuery = useProducts({ pageSize: 100, status: 'active' })
+  const create        = useCreateSale()
+  const canManage     = hasPermission('sales.manage')
+  const canFinance    = hasPermission('finance.view')
 
   const productOptions = (productsQuery.data?.items ?? []).map((p) => ({
     value: String(p.id),
@@ -252,13 +264,13 @@ export function SalesFormPage() {
     }))
 
     create.mutate(
-      { customerName: customerName.trim() || undefined, date, notes, items, post },
+      { customerName: customerName.trim() || undefined, date, notes, location, items, post },
       {
         onSuccess: (so) => {
           if (printAfter && so.id) {
-            navigate(`/sales/${so.id}?print=1`, { replace: true })
+            navigate(`${basePath}/${so.id}?print=1`, { replace: true })
           } else {
-            navigate(`/sales/${so.id}`, { replace: true })
+            navigate(`${basePath}/${so.id}`, { replace: true })
           }
         },
         onError: (e) =>
@@ -279,13 +291,13 @@ export function SalesFormPage() {
         title="Tambah Penjualan"
         description="Harga jual ditentukan oleh sistem berdasarkan master produk pada tanggal transaksi."
         actions={
-          <Button type="button" variant="secondary" onClick={() => navigate('/sales')}>
+          <Button type="button" variant="secondary" onClick={() => navigate(listPath)}>
             Kembali
           </Button>
         }
       />
       <div className="flex flex-col gap-4">
-        <div className="grid gap-4 rounded-lg border border-neutral-200 bg-white p-4 sm:grid-cols-3">
+        <div className={`grid gap-4 rounded-lg border border-neutral-200 bg-white p-4 ${locationLocked ? 'sm:grid-cols-3' : 'sm:grid-cols-4'}`}>
           <div>
             <p className="text-xs text-neutral-500">No. Penjualan</p>
             <p className="text-sm font-medium text-neutral-900">Otomatis dari sistem</p>
@@ -303,12 +315,30 @@ export function SalesFormPage() {
             placeholder="Pelanggan Umum"
             onChange={(e) => setCustomerName(e.target.value)}
           />
+          {!locationLocked && (
+            <Select
+              label="Jual dari"
+              value={location}
+              onChange={(e) => setLocation(e.target.value as SalesLocation)}
+              options={[
+                { value: 'gudang', label: 'Gudang' },
+                { value: 'pasar', label: 'Pasar' },
+              ]}
+            />
+          )}
         </div>
+
+        {location === 'pasar' && (
+          <div className="rounded-md border border-warning-200 bg-warning-50 px-4 py-2 text-sm text-warning-800">
+            Stok akan dikurangi dari <strong>stok pasar</strong>. Pastikan produk sudah dipindah ke pasar.
+          </div>
+        )}
 
         <fieldset className="rounded-lg border border-neutral-200 bg-white p-4">
           <legend className="px-1 text-sm font-semibold text-neutral-700">Item Produk</legend>
           <p className="mb-2 text-xs text-neutral-500">
-            Harga yang ditampilkan adalah preview dari master produk. Harga efektif dikonfirmasi backend.
+            Stok yang ditampilkan adalah stok {location === 'pasar' ? 'pasar' : 'gudang'}.
+            Harga efektif dikonfirmasi backend.
           </p>
           <ul className="flex flex-col gap-3">
             {lines.map((line) => (
@@ -317,6 +347,7 @@ export function SalesFormPage() {
                 line={line}
                 productOptions={productOptions}
                 canFinance={canFinance}
+                location={location}
                 onChange={(patch) =>
                   setLines((prev) =>
                     prev.map((l) => (l.key === line.key ? { ...l, ...patch } : l)),
@@ -355,46 +386,25 @@ export function SalesFormPage() {
             />
           </div>
           <div className="text-right">
-            <p className="text-xs text-neutral-500">
-              {validLines.length} produk dipilih
-            </p>
-            <p className="text-xs text-neutral-400">
-              Total dikonfirmasi setelah posting
-            </p>
+            <p className="text-xs text-neutral-500">{validLines.length} produk dipilih</p>
+            <p className="text-xs text-neutral-400">Total dikonfirmasi setelah posting</p>
           </div>
         </div>
 
         {error ? (
-          <p
-            role="alert"
-            className="rounded-md bg-destructive-50 px-3 py-2 text-sm text-destructive-700"
-          >
+          <p role="alert" className="rounded-md bg-destructive-50 px-3 py-2 text-sm text-destructive-700">
             {error}
           </p>
         ) : null}
 
         <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={create.isPending}
-            onClick={() => submit(false)}
-          >
+          <Button type="button" variant="secondary" disabled={create.isPending} onClick={() => submit(false)}>
             Simpan Draft
           </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={!canManage || create.isPending}
-            onClick={() => submit(true, true)}
-          >
+          <Button type="button" variant="secondary" disabled={!canManage || create.isPending} onClick={() => submit(true, true)}>
             Simpan &amp; Cetak
           </Button>
-          <Button
-            type="submit"
-            disabled={!canManage || create.isPending}
-            loading={create.isPending}
-          >
+          <Button type="submit" disabled={!canManage || create.isPending} loading={create.isPending}>
             Posting Penjualan
           </Button>
         </div>

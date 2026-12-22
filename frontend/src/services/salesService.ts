@@ -10,7 +10,7 @@ import type {
 } from '@/types'
 
 export interface SalesService {
-  list(query: ListQuery, status?: SalesStatus): Promise<Paginated<SalesListRow>>
+  list(query: ListQuery, status?: SalesStatus, location?: string): Promise<Paginated<SalesListRow>>
   get(id: number): Promise<SalesDetail>
   create(input: SalesInput, createdBy: User): Promise<SalesOrder>
   post(id: number, user: User): Promise<SalesOrder>
@@ -24,15 +24,17 @@ function unitAbbr(unitId: number): string {
 }
 
 class MockSalesService implements SalesService {
-  async list(query: ListQuery, status?: SalesStatus): Promise<Paginated<SalesListRow>> {
+  async list(query: ListQuery, status?: SalesStatus, location?: string): Promise<Paginated<SalesListRow>> {
     await delay()
     return paginate(
       sales
         .filter((so) => (status ? so.status === status : true))
+        .filter((so) => (location ? (so as any).location === location : true))
         .filter((so) => matches(so.salesNumber, query.search))
         .map((so) => ({
           id: so.id, salesNumber: so.salesNumber, date: so.date,
           customerName: customers.find((c) => c.id === so.customerId)?.name ?? '—',
+          location: (so as any).location ?? 'gudang',
           totalItems: so.items.length,
           totalAmount: so.items.reduce((sum, i) => sum + i.subtotal, 0),
           status: so.status, createdBy: so.createdBy,
@@ -48,6 +50,7 @@ class MockSalesService implements SalesService {
     return {
       ...so,
       customerName: customers.find((c) => c.id === so.customerId)?.name ?? '—',
+      location: (so as any).location ?? 'gudang',
       items: so.items.map((item) => ({
         ...item,
         productName: products.find((p) => p.id === item.productId)?.name ?? '—',
@@ -166,10 +169,10 @@ class MockSalesService implements SalesService {
 /* ------------------------------------------------------------------- api */
 
 class ApiSalesService implements SalesService {
-  async list(query: ListQuery, status?: SalesStatus): Promise<Paginated<SalesListRow>> {
+  async list(query: ListQuery, status?: SalesStatus, location?: string): Promise<Paginated<SalesListRow>> {
     const res = await apiRequest<{ items: SalesListRow[]; total: number; page: number; pageSize: number }>(
       '/api/sales',
-      { params: { search: query.search, page: query.page, page_size: query.pageSize, status } },
+      { params: { search: query.search, page: query.page, page_size: query.pageSize, status, location } },
     )
     return { items: res.items, total: res.total, page: res.page, pageSize: res.pageSize }
   }
@@ -185,9 +188,10 @@ class ApiSalesService implements SalesService {
       body: {
         ...(input.customerId ? { customer_id: input.customerId } : {}),
         customer_name: input.customerName || undefined,
-        date:    input.date,
-        notes:   input.notes,
-        post:    input.post,
+        date:     input.date,
+        notes:    input.notes,
+        location: input.location ?? 'gudang',
+        post:     input.post,
         items: input.items.map((i) => ({
           product_id: i.productId,
           unit_id:    i.unitId,

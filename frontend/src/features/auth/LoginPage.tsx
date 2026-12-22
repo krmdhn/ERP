@@ -5,13 +5,13 @@
  */
 
 import { useState, type FormEvent } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Navigate } from 'react-router-dom'
 import { Eye, EyeOff, Package, ShieldQuestion } from 'lucide-react'
 import { Button, Input } from '@/components/ui'
 import { env } from '@/config'
 import { DEMO_ACCOUNTS } from '@/mocks'
 import { ROLE_LABELS } from '@/config/permissions'
-import { useAuth } from './AuthContext'
+import { useAuth } from './useAuth'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -32,8 +32,6 @@ function validate(email: string, password: string): Partial<Record<'email' | 'pa
 
 export function LoginPage() {
   const { login, isAuthenticating, error, session } = useAuth()
-  const navigate = useNavigate()
-  const location = useLocation() as { state?: { from?: string } }
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -42,7 +40,9 @@ export function LoginPage() {
 
   // Already authenticated users are sent back to the app.
   if (session) {
-    return <Navigate to="/dashboard" replace />
+    // super_admin (finance.view) → pilih modul; admin → pasar
+    const dest = session.user.permissions.includes('finance.view') ? '/pilih' : '/pasar'
+    return <Navigate to={dest} replace />
   }
 
   const handleSubmit = (e: FormEvent) => {
@@ -51,11 +51,8 @@ export function LoginPage() {
     setFieldErrors(errors)
     if (Object.keys(errors).length > 0) return
 
-    void login({ email: email.trim(), password }).then((ok) => {
-      if (ok) {
-        navigate(location.state?.from ?? '/dashboard', { replace: true })
-      }
-    })
+    // After login succeeds, session state updates → if-block above fires the redirect.
+    void login({ email: email.trim(), password })
   }
 
   return (

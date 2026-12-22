@@ -108,7 +108,7 @@ class DashboardReportTest extends TestCase
     public function test_stock_report_includes_low_flag(): void
     {
         $product = $this->createProductWithMaster(['minimum_stock' => 50]);
-        $this->actingAsApi($this->createUser('admin'));
+        $this->actingAsApi($this->createUser('super_admin', ['email' => 'finance@test.local']));
 
         $r = $this->getJson('/api/reports/stock');
         $r->assertStatus(200);

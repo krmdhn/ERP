@@ -28,7 +28,7 @@ class InventoryAdjustmentTest extends TestCase
             $product->id, 50.0, 'PO-SEED-0001', 'purchase', 50.0, $product->base_unit_id, 1, $seeder->id,
         );
 
-        $this->actingAsApi($this->createUser('admin', ['email' => 'admin1@test.local']));
+        $this->actingAsApi($this->createUser('super_admin', ['email' => 'admin1@test.local']));
         $r = $this->getJson('/api/inventory/stock');
         $r->assertStatus(200);
 
@@ -46,7 +46,7 @@ class InventoryAdjustmentTest extends TestCase
         $inv->increaseStock($product->id, 20.0, 'PO-1', 'purchase', 20.0, $product->base_unit_id, 1, $seeder->id);
         $inv->decreaseStock($product->id, 5.0, 'SO-1', 'sales', 5.0, $product->base_unit_id, 1, $seeder->id);
 
-        $this->actingAsApi($this->createUser('admin', ['email' => 'admin1@test.local']));
+        $this->actingAsApi($this->createUser('super_admin', ['email' => 'admin1@test.local']));
         $r = $this->getJson('/api/inventory/movements');
         $r->assertStatus(200);
         $this->assertSame(2, count($r->json('items')));

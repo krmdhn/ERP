@@ -4,7 +4,8 @@
  */
 
 import { useState } from 'react'
-import { Bell, LogOut, Menu } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { Bell, LogOut, Menu, Store, Warehouse } from 'lucide-react'
 import { Badge, Button, Modal } from '@/components/ui'
 import { formatNumberId } from '@/lib'
 import { env, ROLE_LABELS } from '@/config'
@@ -12,9 +13,14 @@ import { useAuth } from '@/features'
 import { useDashboardLowStock } from '@/hooks/useDashboard'
 
 export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
-  const { session, logout } = useAuth()
+  const { session, logout, hasPermission } = useAuth()
+  const navigate  = useNavigate()
+  const { pathname } = useLocation()
   const user = session?.user
-  const lowStockQuery = useDashboardLowStock()
+  const canSwitchModule = hasPermission('finance.view')
+  const activeModule = pathname.startsWith('/pasar') ? 'pasar' : 'gudang'
+  // Lonceng stok menipis hanya untuk finance.view (endpoint low-stock 403 untuk admin)
+  const lowStockQuery = useDashboardLowStock(canSwitchModule)
   const [bellOpen, setBellOpen] = useState(false)
 
   const lowStock = lowStockQuery.data ?? []
@@ -31,6 +37,44 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
       </button>
 
       <div className="flex-1" />
+
+      {/* Switch modul — hanya finance.view */}
+      {canSwitchModule ? (
+        <div
+          role="group"
+          aria-label="Pilih modul"
+          className="mr-1 flex items-center rounded-full border border-neutral-200 bg-neutral-100 p-0.5"
+        >
+          <button
+            type="button"
+            onClick={() => navigate('/dashboard')}
+            aria-label="Modul Gudang"
+            aria-pressed={activeModule === 'gudang'}
+            className={`ui-btn flex h-8 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium transition-colors ${
+              activeModule === 'gudang'
+                ? 'bg-white text-neutral-900 shadow-sm'
+                : 'text-neutral-500 hover:text-neutral-700'
+            }`}
+          >
+            <Warehouse aria-hidden="true" className="h-4 w-4 shrink-0" />
+            <span className="hidden sm:inline">Gudang</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/pasar')}
+            aria-label="Modul Pasar"
+            aria-pressed={activeModule === 'pasar'}
+            className={`ui-btn flex h-8 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium transition-colors ${
+              activeModule === 'pasar'
+                ? 'bg-white text-neutral-900 shadow-sm'
+                : 'text-neutral-500 hover:text-neutral-700'
+            }`}
+          >
+            <Store aria-hidden="true" className="h-4 w-4 shrink-0" />
+            <span className="hidden sm:inline">Pasar</span>
+          </button>
+        </div>
+      ) : null}
 
       {/* Low-stock notification bell */}
       <button

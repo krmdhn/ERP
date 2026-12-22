@@ -7,6 +7,7 @@ use App\Models\Invoice;
 use App\Models\ProductUnit;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
+use App\Models\StockBalance;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -21,7 +22,6 @@ class SalesService
     public function create(array $data, User $user): SalesOrder
     {
         return DB::transaction(function () use ($data, $user) {
-            // customer_id opsional — fallback ke Pelanggan Umum
             $customerId = $data['customer_id'] ?? null;
             if (! $customerId) {
                 $customerId = Customer::firstOrCreate(
@@ -29,6 +29,8 @@ class SalesService
                     ['status' => 'active'],
                 )->id;
             }
+
+            $location = $data['location'] ?? 'gudang';
 
             $so = $this->numbers->withRetry(fn() => SalesOrder::create([
                 'sales_number'  => $this->numbers->nextSalesNumber($data['date']),
@@ -38,6 +40,7 @@ class SalesService
                                     : null,
                 'date'          => $data['date'],
                 'notes'         => $data['notes'] ?? null,
+                'location'      => $location,
                 'status'        => 'DRAFT',
                 'total_amount'  => '0.00',
                 'created_by'    => $user->id,
@@ -92,6 +95,7 @@ class SalesService
     private function postOrder(SalesOrder $so, User $user): SalesOrder
     {
         $so->load('items');
+        $location = $so->location ?? 'gudang';
 
         foreach ($so->items as $item) {
             $baseQty = DecimalService::qtyMul($item->quantity, $item->conversion_factor);
@@ -105,12 +109,17 @@ class SalesService
                 unitId:           (int)   $item->unit_id,
                 conversionFactor: (float) $item->conversion_factor,
                 createdBy:                $user->id,
+                location:                 $location,
             );
 
-            $product = \App\Models\Product::find($item->product_id);
-            $unitCostToSave = ($product && $product->cost_price)
-                ? (string) $product->cost_price
-                : $avgCostSnapshot;
+            // unit_cost = avg dari lokasi; fallback ke products.cost_price hanya jika avg = 0
+            $unitCostToSave = $avgCostSnapshot;
+            if (bccomp($avgCostSnapshot, '0', 4) === 0) {
+                $product = \App\Models\Product::find($item->product_id);
+                if ($product && $product->cost_price) {
+                    $unitCostToSave = (string) $product->cost_price;
+                }
+            }
 
             $item->update(['unit_cost' => $unitCostToSave]);
         }

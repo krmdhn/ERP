@@ -269,12 +269,12 @@ export interface StockRow {
   categoryId: number
   categoryName: string
   availableStock: number
+  marketStock?: number
   baseUnit: string
   minimumStock: number
   status: 'normal' | 'low'
-  /** Harga modal rata-rata per satuan dasar — hanya jika finance.view. */
   avgCost?: number
-  /** Nilai persediaan = availableStock * avgCost — hanya jika finance.view. */
+  marketAvgCost?: number
   inventoryValue?: number
 }
 
@@ -317,6 +317,7 @@ export interface SalesListRow {
   salesNumber: string
   date: string
   customerName: string
+  location: string
   totalItems: number
   totalAmount: number
   status: SalesStatus
@@ -460,6 +461,7 @@ export interface SalesInput {
   customerName?: string
   date: string
   notes?: string
+  location?: 'gudang' | 'pasar'
   items: SalesItemInput[]
   post: boolean
 }
@@ -475,6 +477,7 @@ export interface PurchaseDetail extends PurchaseOrder {
 
 export interface SalesDetail extends SalesOrder {
   customerName: string
+  location: string
   notes?: string
   items: Array<SalesOrder['items'][number] & { productName: string; unit: string }>
 }
@@ -487,6 +490,7 @@ export interface ReportFilter {
   customerId?: number
   customerName?: string
   productId?: number
+  location?: 'gudang' | 'pasar'
 }
 
 export interface PurchaseReportRow {
@@ -504,16 +508,15 @@ export interface SalesReportRow {
   date: string
   salesNumber: string
   customerName: string
+  location: string
+  locationLabel: string
   productName: string
   quantity: number
   unit: string
   sellingPrice: number
   subtotal: number
-  /** Snapshot harga modal per satuan dasar — hanya jika finance.view & unit_cost > 0. */
   unitCost?: number
-  /** Harga pokok penjualan item ini — hanya jika finance.view & unit_cost > 0. */
   cogs?: number
-  /** Laba item ini = subtotal - cogs — hanya jika finance.view & unit_cost > 0. */
   profit?: number
 }
 

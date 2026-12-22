@@ -7,7 +7,8 @@ class StockMovement extends Model {
     protected $fillable = [
         'reference_number', 'reference_type', 'product_id',
         'movement_type', 'quantity', 'unit_id', 'conversion_factor',
-        'quantity_base', 'unit_cost', 'supplier_id', 'description', 'created_by',
+        'quantity_base', 'unit_cost', 'supplier_id', 'description',
+        'location', 'created_by',
     ];
     protected $casts = [
         'quantity'          => 'decimal:4',

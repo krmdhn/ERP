@@ -53,7 +53,9 @@ class MockInventoryService implements InventoryService {
         return {
           productId: p.id, sku: p.sku, name: p.name, categoryId: p.categoryId,
           categoryName: categories.find((c) => c.id === p.categoryId)?.name ?? '—',
-          availableStock: available, baseUnit: unitAbbr(p.baseUnitId),
+          availableStock: available,
+          marketStock: 0,
+          baseUnit: unitAbbr(p.baseUnitId),
           minimumStock: p.minimumStock,
           status: available <= p.minimumStock ? 'low' : 'normal',
         }

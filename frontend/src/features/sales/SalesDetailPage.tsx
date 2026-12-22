@@ -17,7 +17,7 @@ const STATUS_VARIANT: Record<SalesStatus, 'success' | 'neutral' | 'destructive'>
   CANCELLED: 'destructive',
 }
 
-export function SalesDetailPage() {
+export function SalesDetailPage({ location: locModule }: { location?: 'gudang' | 'pasar' }) {
   const { id } = useParams<{ id: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
   const { hasPermission } = useAuth()
@@ -25,18 +25,17 @@ export function SalesDetailPage() {
   const invoiceQuery = useInvoice(query.data?.status === 'COMPLETED' && id ? Number(id) : null)
   const action = useSalesAction()
   const [confirm, setConfirm] = useState<'post' | 'cancel' | null>(null)
-  const [invoiceOpen, setInvoiceOpen] = useState(false)
+  const [invoiceOpenUser, setInvoiceOpenUser] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const backPath = locModule === 'pasar' ? '/pasar/penjualan' : '/sales'
 
   const autoPrint = searchParams.get('print') === '1'
   const printedRef = useRef(false)
 
-  // ?print=1 → buka modal faktur otomatis
-  useEffect(() => {
-    if (autoPrint && query.data?.status === 'COMPLETED') {
-      setInvoiceOpen(true)
-    }
-  }, [autoPrint, query.data?.status])
+  // ?print=1 → modal faktur terbuka otomatis saat data COMPLETED (derived, tanpa setState di efek)
+  const invoiceOpen =
+    invoiceOpenUser || (autoPrint && query.data?.status === 'COMPLETED')
 
   // Faktur siap → trigger window.print() sekali, lalu bersihkan param
   useEffect(() => {
@@ -84,7 +83,7 @@ export function SalesDetailPage() {
         <p className="mb-3 text-sm text-destructive-600">
           {query.isError ? (query.error as Error).message : 'Transaksi tidak ditemukan.'}
         </p>
-        <Link to="/sales">
+        <Link to={backPath}>
           <Button variant="secondary">Kembali ke daftar</Button>
         </Link>
       </div>
@@ -97,9 +96,9 @@ export function SalesDetailPage() {
     <div>
       <PageHeader
         title={`Penjualan ${so.salesNumber}`}
-        description={`Pelanggan ${so.customerName} — ${formatDateId(so.date)}`}
+        description={`Pelanggan ${so.customerName} — ${formatDateId(so.date)} — ${so.location === 'pasar' ? 'Pasar' : 'Gudang'}`}
         actions={
-          <Link to="/sales">
+          <Link to={backPath}>
             <Button variant="secondary">Kembali</Button>
           </Link>
         }
@@ -107,6 +106,9 @@ export function SalesDetailPage() {
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Badge variant={STATUS_VARIANT[so.status]}>{so.status}</Badge>
+        <Badge variant={so.location === 'pasar' ? 'warning' : 'neutral'}>
+          {so.location === 'pasar' ? 'Pasar' : 'Gudang'}
+        </Badge>
         <span className="text-xs text-neutral-500">Dibuat oleh {so.createdBy}</span>
         {canManage && so.status === 'DRAFT' ? (
           <Button size="sm" onClick={() => setConfirm('post')}>
@@ -119,7 +121,7 @@ export function SalesDetailPage() {
           </Button>
         ) : null}
         {canInvoice && so.status === 'COMPLETED' ? (
-          <Button size="sm" onClick={() => setInvoiceOpen(true)}>
+          <Button size="sm" onClick={() => setInvoiceOpenUser(true)}>
             Lihat Faktur
           </Button>
         ) : null}
@@ -182,12 +184,12 @@ export function SalesDetailPage() {
 
       <Modal
         open={invoiceOpen}
-        onClose={() => setInvoiceOpen(false)}
+        onClose={() => setInvoiceOpenUser(false)}
         title="Faktur Penjualan"
         size="lg"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setInvoiceOpen(false)}>
+            <Button variant="secondary" onClick={() => setInvoiceOpenUser(false)}>
               Tutup
             </Button>
             <Button

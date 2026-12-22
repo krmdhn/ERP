@@ -1,21 +1,24 @@
-/** Laporan Penjualan (PRD 6.11) — kolom modal/laba hanya untuk finance.view. */
+/** Laporan Penjualan — kolom modal/laba hanya finance.view, filter dan kolom Lokasi. */
 
 import { useState } from 'react'
 import { DataTable, PageHeader } from '@/components/shared'
 import type { DataTableColumn } from '@/components/shared'
+import { Badge } from '@/components/ui'
 import { formatDateId, formatNumberId, formatRupiah } from '@/lib'
 import { useAuth } from '@/features'
 import { useSalesReport } from '@/hooks/useReports'
-import { ReportToolbar, periodRange } from './ReportToolbar'
+import { ReportToolbar } from './ReportToolbar'
+import { periodRange } from './periodRange'
 import type { ReportFilter, SalesReportRow } from '@/types'
 
-export function SalesReportPage() {
-  const defaultRange = periodRange(1)
-  const [filter, setFilter]           = useState<ReportFilter>(defaultRange)
+export function SalesReportPage({ location }: { location?: 'pasar' }) {
+  const isPasar = location === 'pasar'
+  const [filter, setFilter] = useState<ReportFilter>(periodRange(1))
   const [customerSearch, setCustomerSearch] = useState('')
 
   const query = useSalesReport({
     ...filter,
+    ...(isPasar ? { location: 'pasar' as const } : {}),
     customerName: customerSearch.trim() || undefined,
   })
 
@@ -27,6 +30,16 @@ export function SalesReportPage() {
     { key: 'date',     header: 'Tanggal',      render: (r) => formatDateId(r.date) },
     { key: 'no',       header: 'No. Penjualan', render: (r) => <span className="font-mono text-xs">{r.salesNumber}</span> },
     { key: 'customer', header: 'Pelanggan',     render: (r) => r.customerName },
+    ...(!isPasar ? [{
+      key: 'location' as const,
+      header: 'Lokasi',
+      render: (r: SalesReportRow) => (
+        <Badge variant={r.location === 'pasar' ? 'warning' : 'neutral'}>
+          {r.location === 'pasar' ? 'Pasar' : 'Gudang'}
+        </Badge>
+      ),
+      hideOnMobile: true,
+    }] : []),
     { key: 'product',  header: 'Produk',        render: (r) => r.productName },
     { key: 'qty',      header: 'Jumlah', align: 'right', render: (r) => `${formatNumberId(r.quantity)} ${r.unit}` },
     { key: 'price',    header: 'Harga Jual', align: 'right', render: (r) => formatRupiah(r.sellingPrice), hideOnMobile: true },
@@ -43,7 +56,10 @@ export function SalesReportPage() {
 
   return (
     <div>
-      <PageHeader title="Laporan Penjualan" description="Rincian item penjualan yang telah diposting." />
+      <PageHeader
+        title={isPasar ? 'Laporan Penjualan Pasar' : 'Laporan Penjualan'}
+        description="Rincian item penjualan yang telah diposting."
+      />
       <ReportToolbar
         report="sales"
         filter={filter}
@@ -53,6 +69,7 @@ export function SalesReportPage() {
         onPartyChange={setCustomerSearch}
         partyInputMode
         showPeriodButtons
+        {...(!isPasar ? { locationFilter: true } : { hideTabs: true, hideProductCategory: true })}
       />
       <div className="rounded-lg border border-neutral-200 bg-white">
         <DataTable

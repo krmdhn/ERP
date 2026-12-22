@@ -1,16 +1,33 @@
 import { describe, expect, it } from 'vitest'
 import { getDashboardService } from '@/services/dashboardService'
-import { DEMO_DASHBOARD, DEMO_LOW_STOCK, DEMO_RECENT } from '@/mocks/dashboard'
-import type { DashboardPeriod } from '@/types/dashboard'
+import { DEMO_DASHBOARD, DEMO_LOW_STOCK, DEMO_MARKET_STOCK, DEMO_RECENT } from '@/mocks/dashboard'
+import type { DashboardLocation, DashboardPeriod, GudangSummary } from '@/types/dashboard'
 
-const PERIODS: DashboardPeriod[] = ['today', 'last7', 'last30', 'custom']
+const PERIODS: DashboardPeriod[]  = ['today', 'last7', 'last30', 'custom']
+const LOCATIONS: DashboardLocation[] = ['gudang', 'pasar']
 
 describe('dashboard mock data (deterministic)', () => {
-  it('defines a summary for every period preset', () => {
+  it('defines a summary for every period + location combo', () => {
+    for (const loc of LOCATIONS) {
+      for (const period of PERIODS) {
+        const s = DEMO_DASHBOARD[loc][period]
+        expect(s).toBeDefined()
+        expect(s.location).toBe(loc)
+      }
+    }
+  })
+
+  it('gudang summary has totalProducts > 0', () => {
     for (const period of PERIODS) {
-      expect(DEMO_DASHBOARD[period]).toBeDefined()
-      expect(DEMO_DASHBOARD[period].totalProducts).toBeGreaterThan(0)
-      expect(DEMO_DASHBOARD[period].salesTotalAmount).toBeGreaterThanOrEqual(0)
+      const s = DEMO_DASHBOARD.gudang[period] as GudangSummary
+      expect(s.totalProducts).toBeGreaterThan(0)
+    }
+  })
+
+  it('pasar summary has totalMarketStock >= 0', () => {
+    for (const period of PERIODS) {
+      const s = DEMO_DASHBOARD.pasar[period] as import('@/types/dashboard').PasarSummary
+      expect(s.totalMarketStock).toBeGreaterThanOrEqual(0)
     }
   })
 
@@ -20,9 +37,15 @@ describe('dashboard mock data (deterministic)', () => {
     }
   })
 
-  it('lists recent transactions with reference numbers', () => {
+  it('recent transactions each have a referenceNumber', () => {
     for (const trx of DEMO_RECENT) {
-      expect(trx.referenceNumber).toMatch(/^(PO|SO|ADJ)-\d{4}-\d{4}$/)
+      expect(trx.referenceNumber).toBeTruthy()
+    }
+  })
+
+  it('market stock rows have positive marketStock', () => {
+    for (const row of DEMO_MARKET_STOCK) {
+      expect(row.marketStock).toBeGreaterThan(0)
     }
   })
 })
@@ -30,17 +53,26 @@ describe('dashboard mock data (deterministic)', () => {
 describe('mock dashboard service', () => {
   const service = getDashboardService()
 
-  it('returns deterministic summaries per period', async () => {
-    for (const period of PERIODS) {
-      const a = await service.getSummary({ period })
-      const b = await service.getSummary({ period })
-      expect(a).toEqual(b)
+  it('returns deterministic summaries per period + location', async () => {
+    for (const loc of LOCATIONS) {
+      for (const period of PERIODS) {
+        const a = await service.getSummary({ period, location: loc })
+        const b = await service.getSummary({ period, location: loc })
+        expect(a).toEqual(b)
+      }
     }
   })
 
-  it('returns fewer transactions for the today preset than for the full list', async () => {
-    const today = await service.getRecentTransactions({ period: 'today' })
-    const week = await service.getRecentTransactions({ period: 'last7' })
-    expect(today.length).toBeLessThanOrEqual(week.length)
+  it('filters recent transactions by location', async () => {
+    const gudang = await service.getRecentTransactions({ period: 'last7', location: 'gudang' })
+    const pasar  = await service.getRecentTransactions({ period: 'last7', location: 'pasar' })
+    expect(gudang.every((t) => t.location !== 'pasar')).toBe(true)
+    expect(pasar.every((t)  => t.location === 'pasar')).toBe(true)
+  })
+
+  it('getMarketStock returns rows with marketStock > 0', async () => {
+    const rows = await service.getMarketStock()
+    expect(rows.length).toBeGreaterThan(0)
+    for (const r of rows) expect(r.marketStock).toBeGreaterThan(0)
   })
 })

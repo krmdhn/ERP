@@ -1,12 +1,12 @@
 /**
  * Halaman Pindah ke Pasar (super_admin only).
- * Stok keluar ke pasar atau kembali dari pasar, tanpa membuat penjualan.
- * Nomor referensi PSR-YYYYMMDD-NNN.
+ * Menampilkan stok gudang dan stok pasar produk terpilih secara bersamaan.
+ * Setelah submit, stok otomatis diperbarui via React Query invalidation.
  */
 
 import { useState, type FormEvent } from 'react'
 import { PageHeader } from '@/components/shared'
-import { Button, Input, Select } from '@/components/ui'
+import { Button, Input, NumberInput, Select } from '@/components/ui'
 import { formatNumberId } from '@/lib'
 import { useProducts, useUnits } from '@/hooks/useMaster'
 import { useStockRows, useMarketTransfer } from '@/hooks/useInventory'
@@ -64,6 +64,7 @@ export function PindahPasarPage() {
           )
           setQuantity('')
           setNotes('')
+          // stockQuery akan auto-refresh via INVENTORY_KEY invalidation di useMarketTransfer
         },
         onError: (err) => setError(err instanceof Error ? err.message : 'Gagal menyimpan.'),
       },
@@ -92,14 +93,22 @@ export function PindahPasarPage() {
           ]}
         />
 
-        {/* Stok saat ini */}
+        {/* Info stok gudang + pasar */}
         {stock && (
-          <p className="text-sm text-neutral-500">
-            Stok tersedia:{' '}
-            <span className="font-semibold text-neutral-800">
-              {formatNumberId(stock.availableStock)} {stock.baseUnit}
-            </span>
-          </p>
+          <div className="grid grid-cols-2 gap-3 rounded-md border border-neutral-200 bg-neutral-50 p-3 text-sm">
+            <div>
+              <p className="text-xs text-neutral-500">Stok Gudang</p>
+              <p className="font-semibold text-neutral-900">
+                {formatNumberId(stock.availableStock)} {stock.baseUnit}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-neutral-500">Stok Pasar</p>
+              <p className="font-semibold text-neutral-900">
+                {formatNumberId(stock.marketStock ?? 0)} {stock.baseUnit}
+              </p>
+            </div>
+          </div>
         )}
 
         {/* Satuan */}
@@ -111,11 +120,8 @@ export function PindahPasarPage() {
         />
 
         {/* Jumlah */}
-        <Input
+        <NumberInput
           label={`Jumlah (${unitAbbr})`}
-          type="number"
-          min="0.001"
-          step="1"
           required
           value={quantity}
           onChange={(e) => setQuantity(e.target.value)}

@@ -20,6 +20,7 @@ import type {
 export interface ProductFilter extends ListQuery {
   categoryId?: number
   status?: ProductStatus
+  location?: 'gudang' | 'pasar'
 }
 
 export interface ProductService {
@@ -28,6 +29,7 @@ export interface ProductService {
   create(input: ProductInput): Promise<Product>
   update(id: number, input: ProductInput): Promise<Product>
   setStatus(id: number, status: ProductStatus): Promise<Product>
+  remove(id: number): Promise<void>
 }
 
 function unitName(unitId: number): string {
@@ -176,6 +178,20 @@ class MockProductService implements ProductService {
     product.status = status
     return { ...product }
   }
+
+  async remove(id: number): Promise<void> {
+    await delay()
+    const idx = products.findIndex((p) => p.id === id)
+    if (idx === -1) throw new Error('Produk tidak ditemukan.')
+    products.splice(idx, 1)
+    delete stockBalances[id]
+    for (let i = productUnits.length - 1; i >= 0; i--) {
+      if (productUnits[i]!.productId === id) productUnits.splice(i, 1)
+    }
+    for (let i = productPrices.length - 1; i >= 0; i--) {
+      if (productPrices[i]!.productId === id) productPrices.splice(i, 1)
+    }
+  }
 }
 
 class ApiProductService implements ProductService {
@@ -186,6 +202,7 @@ class ApiProductService implements ProductService {
         params: {
           search: filter.search, page: filter.page, page_size: filter.pageSize,
           category_id: filter.categoryId, status: filter.status,
+          location: filter.location,
         },
       },
     )
@@ -227,6 +244,10 @@ class ApiProductService implements ProductService {
       body: { status },
     })
     return res.data
+  }
+
+  async remove(id: number): Promise<void> {
+    await apiRequest(`/api/products/${id}`, { method: 'DELETE' })
   }
 
   private toBody(input: ProductInput) {

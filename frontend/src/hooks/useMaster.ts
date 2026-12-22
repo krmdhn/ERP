@@ -117,3 +117,11 @@ export function useSetProductStatus() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: LIST_KEY }),
   })
 }
+
+export function useDeleteProduct() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => getProductService().remove(id),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: LIST_KEY }),
+  })
+}

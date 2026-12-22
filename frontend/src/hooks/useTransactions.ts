@@ -32,10 +32,10 @@ export function usePurchase(id: number | null) {
   })
 }
 
-export function useSales(query: ListQuery = {}, status?: SalesStatus) {
+export function useSales(query: ListQuery = {}, status?: SalesStatus, location?: string) {
   return useQuery({
-    queryKey: ['transactions', 'sales', query, status],
-    queryFn: () => getSalesService().list(query, status),
+    queryKey: ['transactions', 'sales', query, status, location],
+    queryFn: () => getSalesService().list(query, status, location),
   })
 }
 

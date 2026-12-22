@@ -13,6 +13,9 @@ class ProductController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
+        $isAdmin    = ! $request->user()->can('finance.view');
+        $pasarMode  = $isAdmin || $request->input('location') === 'pasar';
+
         $q = Product::with(['category','baseUnit','stockBalance']);
         if ($s = $request->search) {
             $sl = strtolower($s);
@@ -23,9 +26,12 @@ class ProductController extends Controller
         if ($st = $request->status) $q->where('status',$st);
         $pp = min((int)$request->input('page_size',10),50);
         $data = $q->orderBy('name')->paginate($pp);
-        $items = $data->map(function(Product $p){
+        $items = $data->map(function(Product $p) use ($pasarMode) {
             $defaultPrice = $p->productPrices()->where('unit_id',$p->base_unit_id)->where('price_type','sale')->orderByDesc('effective_date')->value('amount');
-            return ['id'=>$p->id,'sku'=>$p->sku,'name'=>$p->name,'categoryId'=>$p->category_id,'categoryName'=>$p->category?->name??'—','baseUnit'=>$p->baseUnit?->abbreviation??'?','availableStock'=>(float)($p->stockBalance?->quantity_base??0),'defaultSellingPrice'=>$defaultPrice?(float)$defaultPrice:null,'minimumStock'=>$p->minimum_stock,'status'=>$p->status];
+            $stock = $pasarMode
+                ? (float)($p->stockBalance?->market_quantity_base ?? 0)
+                : (float)($p->stockBalance?->quantity_base ?? 0);
+            return ['id'=>$p->id,'sku'=>$p->sku,'name'=>$p->name,'categoryId'=>$p->category_id,'categoryName'=>$p->category?->name??'—','baseUnit'=>$p->baseUnit?->abbreviation??'?','availableStock'=>$stock,'defaultSellingPrice'=>$defaultPrice?(float)$defaultPrice:null,'minimumStock'=>$p->minimum_stock,'status'=>$p->status];
         });
         return response()->json(['items'=>$items,'total'=>$data->total(),'page'=>$data->currentPage(),'pageSize'=>$data->perPage()]);
     }
@@ -34,6 +40,7 @@ class ProductController extends Controller
     {
         $product->load(['category','baseUnit','productUnits.unit','productPrices.unit','stockBalance']);
         $canFinance = $request->user()->can('finance.view');
+        $isAdmin    = ! $canFinance;
 
         $productData = [
             'id'           => $product->id,
@@ -50,11 +57,20 @@ class ProductController extends Controller
             $productData['costPrice'] = $product->cost_price ? (float) $product->cost_price : null;
         }
 
+        // Admin: hanya harga jual, stok = stok pasar
+        $prices = $isAdmin
+            ? $product->productPrices->where('price_type', 'sale')->values()
+            : $product->productPrices;
+
+        $stock = $isAdmin
+            ? (float)($product->stockBalance?->market_quantity_base ?? 0)
+            : (float)($product->stockBalance?->quantity_base ?? 0);
+
         return response()->json(['data' => [
             'product' => $productData,
             'units'   => $product->productUnits->map(fn($u) => ['id'=>$u->id,'productId'=>$u->product_id,'unitId'=>$u->unit_id,'conversionFactor'=>(float)$u->conversion_factor]),
-            'prices'  => $product->productPrices->map(fn($p) => ['id'=>$p->id,'productId'=>$p->product_id,'unitId'=>$p->unit_id,'priceType'=>$p->price_type,'amount'=>(float)$p->amount,'effectiveDate'=>$p->effective_date?->toDateString()]),
-            'stock'   => (float)($product->stockBalance?->quantity_base ?? 0),
+            'prices'  => $prices->map(fn($p) => ['id'=>$p->id,'productId'=>$p->product_id,'unitId'=>$p->unit_id,'priceType'=>$p->price_type,'amount'=>(float)$p->amount,'effectiveDate'=>$p->effective_date?->toDateString()]),
+            'stock'   => $stock,
         ]]);
     }
 
@@ -84,6 +100,27 @@ class ProductController extends Controller
             }
         });
         return response()->json(['data'=>$product->fresh()]);
+    }
+
+    public function destroy(Product $product): JsonResponse
+    {
+        $hasTransactions = \App\Models\StockMovement::where('product_id', $product->id)->exists()
+            || \App\Models\SalesOrderItem::where('product_id', $product->id)->exists()
+            || \App\Models\PurchaseOrderItem::where('product_id', $product->id)->exists()
+            || \App\Models\StockAdjustment::where('product_id', $product->id)->exists();
+
+        if ($hasTransactions) {
+            abort(422, 'Produk sudah punya transaksi, nonaktifkan saja.');
+        }
+
+        DB::transaction(function () use ($product) {
+            $product->productPrices()->delete();
+            $product->productUnits()->delete();
+            StockBalance::where('product_id', $product->id)->delete();
+            $product->delete();
+        });
+
+        return response()->json(['message' => 'Produk berhasil dihapus.']);
     }
 
     public function setStatus(Request $request, Product $product): JsonResponse

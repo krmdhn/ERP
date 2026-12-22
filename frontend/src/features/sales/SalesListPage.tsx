@@ -16,13 +16,16 @@ const STATUS_VARIANT: Record<SalesStatus, 'success' | 'neutral' | 'destructive'>
   CANCELLED: 'destructive',
 }
 
-export function SalesListPage() {
+export function SalesListPage({ location }: { location?: 'gudang' | 'pasar' }) {
   const { hasPermission } = useAuth()
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<SalesStatus | ''>('')
   const [page, setPage] = useState(1)
 
-  const query = useSales({ search, page, pageSize: 10 }, status || undefined)
+  const isPasar  = location === 'pasar'
+  const basePath = isPasar ? '/pasar/penjualan' : '/sales'
+
+  const query = useSales({ search, page, pageSize: 10 }, status || undefined, location)
   const canManage = hasPermission('sales.manage')
 
   const columns = useMemo<Array<DataTableColumn<SalesListRow>>>(
@@ -30,6 +33,13 @@ export function SalesListPage() {
       { key: 'no', header: 'No. Penjualan', render: (r) => <span className="font-mono text-xs">{r.salesNumber}</span> },
       { key: 'date', header: 'Tanggal', render: (r) => formatDateId(r.date) },
       { key: 'customer', header: 'Pelanggan', render: (r) => r.customerName },
+      ...(!isPasar ? [{
+        key: 'location' as const, header: 'Lokasi', render: (r: SalesListRow) => (
+          <Badge variant={r.location === 'pasar' ? 'warning' : 'neutral'}>
+            {r.location === 'pasar' ? 'Pasar' : 'Gudang'}
+          </Badge>
+        ), hideOnMobile: true,
+      }] : []),
       { key: 'items', header: 'Item', align: 'right', render: (r) => formatNumberId(r.totalItems), hideOnMobile: true },
       { key: 'total', header: 'Total', align: 'right', render: (r) => formatRupiah(r.totalAmount) },
       { key: 'by', header: 'Dibuat Oleh', render: (r) => r.createdBy, hideOnMobile: true },
@@ -39,24 +49,24 @@ export function SalesListPage() {
         header: 'Aksi',
         align: 'right',
         render: (r) => (
-          <Link to={`/sales/${r.id}`} className="text-sm font-medium text-primary-600 hover:text-primary-700">
+          <Link to={`${basePath}/${r.id}`} className="text-sm font-medium text-primary-600 hover:text-primary-700">
             Detail
           </Link>
         ),
       },
     ],
-    [],
+    [isPasar, basePath],
   )
 
   return (
     <div>
       <PageHeader
-        title="Daftar Penjualan"
+        title={isPasar ? 'Penjualan Pasar' : 'Daftar Penjualan'}
         description="Riwayat transaksi penjualan beserta status."
         actions={
           canManage ? (
-            <Link to="/sales/new">
-              <Button>Tambah Penjualan</Button>
+            <Link to={`${basePath}/baru`}>
+              <Button>{isPasar ? 'Tambah Penjualan Pasar' : 'Tambah Penjualan'}</Button>
             </Link>
           ) : null
         }

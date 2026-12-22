@@ -25,6 +25,9 @@ class AdjustmentController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        if (! $request->user()->can('finance.view')) {
+            abort(403, 'Akses ditolak: admin tidak dapat melihat riwayat koreksi stok.');
+        }
         $q = StockAdjustment::with(['product', 'requestedBy', 'reviewedBy'])->orderByDesc('created_at');
         if ($s = $request->search) {
             $sl = strtolower($s);

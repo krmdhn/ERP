@@ -8,11 +8,12 @@
  * (pcs wajib, lusin/kodi opsional). Payload ke API tetap units[]+prices[].
  */
 
-import { useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useMemo, useState, type FormEvent } from 'react'
 import { DataTable, PageHeader, Pagination } from '@/components/shared'
 import type { DataTableColumn } from '@/components/shared'
-import { Badge, Button, ConfirmDialog, Input, Modal, Select, Textarea } from '@/components/ui'
+import { Badge, Button, ConfirmDialog, Input, NumberInput, Modal, Select, Textarea } from '@/components/ui'
 import { formatNumberId, formatRupiah } from '@/lib'
+import { getProductService } from '@/services'
 import { useAuth } from '@/features'
 import {
   useCategories,
@@ -25,6 +26,7 @@ import {
   useSaveSupplier,
   useSaveUnit,
   useSetProductStatus,
+  useDeleteProduct,
   useSuppliers,
   useUnits,
 } from '@/hooks/useMaster'
@@ -47,21 +49,19 @@ type ProductForm = {
   minimumStock: string
   description: string
   status: ProductStatus
-  /** Harga jual per pcs — wajib */
   pricePcs: string
-  /** Harga jual per lusin — opsional */
   priceLusin: string
-  /** Harga jual per kodi — opsional */
   priceKodi: string
-  /** Harga modal per pcs — opsional (wajib saat create jika finance.view) */
   costPrice: string
+  costPriceLusin: string
+  costPriceKodi: string
 }
 
 const EMPTY_PRODUCT: ProductForm = {
   sku: '', name: '', categoryId: '',
   minimumStock: '0', description: '', status: 'active',
   pricePcs: '', priceLusin: '', priceKodi: '',
-  costPrice: '',
+  costPrice: '', costPriceLusin: '', costPriceKodi: '',
 }
 
 type Tab = 'products' | 'categories' | 'units' | 'contacts'
@@ -82,7 +82,7 @@ function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => void 
           key={t.key}
           type="button"
           onClick={() => onChange(t.key)}
-          className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${
+          className={`ui-btn rounded-md px-4 py-2 text-sm font-medium transition-colors ${
             active === t.key
               ? 'bg-white text-primary-700 shadow-sm'
               : 'text-neutral-500 hover:text-neutral-800'
@@ -293,7 +293,7 @@ function ContactsTab() {
         <div className="flex gap-1 rounded-lg border border-neutral-200 bg-neutral-50 p-1">
           {(['supplier', 'customer'] as ContactKind[]).map((k) => (
             <button key={k} type="button" onClick={() => { setKind(k); setSearch(''); setPage(1) }}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${kind === k ? 'bg-white text-primary-700 shadow-sm' : 'text-neutral-500 hover:text-neutral-800'}`}>
+              className={`ui-btn rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${kind === k ? 'bg-white text-primary-700 shadow-sm' : 'text-neutral-500 hover:text-neutral-800'}`}>
               {k === 'supplier' ? 'Supplier' : 'Pelanggan'}
             </button>
           ))}
@@ -385,7 +385,7 @@ function ContactsTab() {
 /* =========================================================== products tab = */
 
 
-function ProductsTab() {
+function ProductsTab({ location }: { location?: 'pasar' }) {
   const { hasPermission } = useAuth()
   const [search, setSearch] = useState('')
   const [categoryId, setCategoryId] = useState<number | ''>('')
@@ -399,17 +399,20 @@ function ProductsTab() {
 
   const [detailId, setDetailId] = useState<number | null>(null)
   const [confirmToggle, setConfirmToggle] = useState<ProductListRow | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState<ProductListRow | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
-  const productsQuery = useProducts({ search, categoryId: categoryId || undefined, status: status || undefined, page, pageSize: 10 })
+  const productsQuery = useProducts({ search, categoryId: categoryId || undefined, status: status || undefined, page, pageSize: 10, location })
   const categoriesQuery = useCategories({ pageSize: 50 })
   const unitsQuery = useUnits()
   const detailQuery = useProduct(detailId)
   const save = useSaveProduct()
   const setStatusMutation = useSetProductStatus()
+  const deleteProduct = useDeleteProduct()
 
-  const canManage = hasPermission('products.manage')
+  const canManage = hasPermission('products.manage') && location !== 'pasar'
   const canFinance = hasPermission('finance.view')
-  const units = unitsQuery.data ?? []
+  const units = useMemo(() => unitsQuery.data ?? [], [unitsQuery.data])
   const categories = categoriesQuery.data?.items ?? []
 
   // Find pcs unit id
@@ -419,33 +422,36 @@ function ProductsTab() {
 
   const openCreate = () => { setEditingId(null); setForm(EMPTY_PRODUCT); setFormError(null); setFormOpen(true) }
 
-  const openEdit = async (row: ProductListRow) => {
-    setDetailId(row.id)
-    const detail = await detailQuery.refetch()
-    setDetailId(null)
-    const d = detail.data
-    if (!d) return
-    setEditingId(row.id)
+  const openEdit = useCallback(async (row: ProductListRow) => {
+    try {
+      const d = await getProductService().get(row.id)
+      if (!d) return
 
-    const priceFor = (unitAbbr: string) => {
-      const u = units.find((x) => x.abbreviation === unitAbbr)
-      if (!u) return ''
-      const p = d.prices.find((x) => x.unitId === u.id && x.priceType === 'sale')
-      return p ? String(p.amount) : ''
+      const priceFor = (unitAbbr2: string) => {
+        const u = units.find((x) => x.abbreviation === unitAbbr2)
+        if (!u) return ''
+        const p = d.prices.find((x) => x.unitId === u.id && x.priceType === 'sale')
+        return p ? String(p.amount) : ''
+      }
+
+      setEditingId(row.id)
+      setForm({
+        sku: d.product.sku, name: d.product.name, categoryId: d.product.categoryId,
+        minimumStock: String(d.product.minimumStock),
+        description: d.product.description ?? '', status: d.product.status,
+        pricePcs:   priceFor('pcs'),
+        priceLusin: priceFor('lusin'),
+        priceKodi:  priceFor('kodi'),
+        costPrice:      d.product.costPrice ? String(d.product.costPrice) : '',
+        costPriceLusin: d.product.costPrice ? String(d.product.costPrice * 12) : '',
+        costPriceKodi:  d.product.costPrice ? String(d.product.costPrice * 20) : '',
+      })
+      setFormError(null)
+      setFormOpen(true)
+    } catch {
+      setFormError('Gagal mengambil data produk. Coba lagi.')
     }
-
-    setForm({
-      sku: d.product.sku, name: d.product.name, categoryId: d.product.categoryId,
-      minimumStock: String(d.product.minimumStock),
-      description: d.product.description ?? '', status: d.product.status,
-      pricePcs:   priceFor('pcs'),
-      priceLusin: priceFor('lusin'),
-      priceKodi:  priceFor('kodi'),
-      costPrice:  d.product.costPrice ? String(d.product.costPrice) : '',
-    })
-    setFormError(null)
-    setFormOpen(true)
-  }
+  }, [units])
 
   const validateForm = (): string | null => {
     if (!form.sku.trim()) return 'SKU wajib diisi.'
@@ -506,7 +512,7 @@ function ProductsTab() {
       { key: 'name', header: 'Nama Produk', render: (r) => <span className="font-medium text-neutral-900">{r.name}</span> },
       { key: 'category', header: 'Kategori', render: (r) => r.categoryName, hideOnMobile: true },
       { key: 'unit', header: 'Satuan', render: (r) => r.baseUnit, hideOnMobile: true },
-      { key: 'stock', header: 'Stok', align: 'right', render: (r) => formatNumberId(r.availableStock) },
+      { key: 'stock', header: location === 'pasar' ? 'Stok Pasar' : 'Stok', align: 'right', render: (r) => formatNumberId(r.availableStock) },
       { key: 'price', header: 'Harga Jual', align: 'right', render: (r) => r.defaultSellingPrice !== null ? formatRupiah(r.defaultSellingPrice) : '—', hideOnMobile: true },
       { key: 'min', header: 'Min. Stok', align: 'right', render: (r) => formatNumberId(r.minimumStock), hideOnMobile: true },
       { key: 'status', header: 'Status', render: (r) => <Badge variant={r.status === 'active' ? 'success' : 'neutral'}>{r.status === 'active' ? 'Aktif' : 'Nonaktif'}</Badge> },
@@ -520,12 +526,15 @@ function ProductsTab() {
               <Button size="sm" variant={r.status === 'active' ? 'destructive' : 'secondary'} onClick={() => setConfirmToggle(r)}>
                 {r.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}
               </Button>
+              <Button size="sm" variant="destructive" onClick={() => { setConfirmDelete(r); setDeleteError(null) }}>
+                Hapus
+              </Button>
             </>}
           </div>
         ),
       },
     ],
-    [canManage],
+    [canManage, location, openEdit],
   )
 
   return (
@@ -650,7 +659,7 @@ function ProductsTab() {
             <Select label="Kategori" required value={form.categoryId === '' ? '' : String(form.categoryId)}
               onChange={(e) => setForm({ ...form, categoryId: e.target.value === '' ? '' : Number(e.target.value) })}
               options={categories.map((c) => ({ value: String(c.id), label: c.name }))} />
-            <Input label="Stok Minimum" type="number" min="0" value={form.minimumStock} onChange={(e) => setForm({ ...form, minimumStock: e.target.value })} />
+            <NumberInput label="Stok Minimum" value={form.minimumStock} onChange={(e) => setForm({ ...form, minimumStock: e.target.value })} />
             <Select label="Status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as ProductStatus })}
               options={[{ value: 'active', label: 'Aktif' }, { value: 'inactive', label: 'Nonaktif' }]} />
           </div>
@@ -661,34 +670,27 @@ function ProductsTab() {
             <fieldset className="rounded-md border border-amber-100 bg-amber-50 p-3">
               <legend className="px-1 text-sm font-semibold text-amber-800">Harga Modal</legend>
               <p className="mb-3 text-xs text-amber-700">
-                Masukkan harga modal per pcs. Lusin dan kodi dihitung otomatis.
+                Masukkan harga modal per satuan. Setiap kolom diisi manual.
               </p>
               <div className="grid gap-3 sm:grid-cols-3">
-                <Input
+                <NumberInput
                   label="Modal per pcs (Rp)"
-                  type="number"
-                  min="0.0001"
-                  step="0.0001"
                   value={form.costPrice}
                   onChange={(e) => setForm({ ...form, costPrice: e.target.value })}
                   placeholder="mis. 2500"
                 />
-                <div>
-                  <p className="mb-1 text-xs font-medium text-neutral-600">Modal per lusin</p>
-                  <p className="flex h-9 items-center rounded-md border border-neutral-200 bg-neutral-100 px-3 text-sm text-neutral-600">
-                    {form.costPrice !== '' && Number(form.costPrice) > 0
-                      ? formatRupiah(Number(form.costPrice) * 12)
-                      : <span className="text-neutral-400">—</span>}
-                  </p>
-                </div>
-                <div>
-                  <p className="mb-1 text-xs font-medium text-neutral-600">Modal per kodi</p>
-                  <p className="flex h-9 items-center rounded-md border border-neutral-200 bg-neutral-100 px-3 text-sm text-neutral-600">
-                    {form.costPrice !== '' && Number(form.costPrice) > 0
-                      ? formatRupiah(Number(form.costPrice) * 20)
-                      : <span className="text-neutral-400">—</span>}
-                  </p>
-                </div>
+                <NumberInput
+                  label="Modal per lusin (Rp)"
+                  value={form.costPriceLusin}
+                  onChange={(e) => setForm({ ...form, costPriceLusin: e.target.value })}
+                  placeholder="mis. 30000"
+                />
+                <NumberInput
+                  label="Modal per kodi (Rp)"
+                  value={form.costPriceKodi}
+                  onChange={(e) => setForm({ ...form, costPriceKodi: e.target.value })}
+                  placeholder="mis. 50000"
+                />
               </div>
             </fieldset>
           )}
@@ -700,16 +702,13 @@ function ProductsTab() {
               Satuan dasar: <strong>pcs</strong>. Lusin = 12 pcs, Kodi = 20 pcs.
             </p>
             <div className="grid gap-3 sm:grid-cols-3">
-              <Input label="Harga Satuan / pcs (Rp)" required type="number" min="0"
-                value={form.pricePcs}
+              <NumberInput label="Harga Satuan / pcs (Rp)" required value={form.pricePcs}
                 onChange={(e) => setForm({ ...form, pricePcs: e.target.value })}
                 placeholder="mis. 5000" />
-              <Input label="Harga Lusin (Rp)" type="number" min="0"
-                value={form.priceLusin}
+              <NumberInput label="Harga Lusin (Rp)" value={form.priceLusin}
                 onChange={(e) => setForm({ ...form, priceLusin: e.target.value })}
                 placeholder="opsional" />
-              <Input label="Harga Kodi (Rp)" type="number" min="0"
-                value={form.priceKodi}
+              <NumberInput label="Harga Kodi (Rp)" value={form.priceKodi}
                 onChange={(e) => setForm({ ...form, priceKodi: e.target.value })}
                 placeholder="opsional" />
             </div>
@@ -734,26 +733,54 @@ function ProductsTab() {
           )
         }}
       />
+
+      <ConfirmDialog
+        open={confirmDelete !== null}
+        title="Hapus Produk"
+        message={`Hapus produk ${confirmDelete?.name ?? ''} beserta harga, satuan, dan saldo stoknya? Tindakan tidak bisa dibatalkan.`}
+        destructive
+        loading={deleteProduct.isPending}
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={() => {
+          if (!confirmDelete) return
+          deleteProduct.mutate(confirmDelete.id, {
+            onSuccess: () => { setConfirmDelete(null); setDeleteError(null) },
+            onError: (e) => {
+              setConfirmDelete(null)
+              setDeleteError(e instanceof Error ? e.message : 'Gagal menghapus produk.')
+            },
+          })
+        }}
+      />
+
+      {deleteError ? (
+        <p role="alert" className="mt-3 rounded-md bg-destructive-50 px-3 py-2 text-sm text-destructive-700">
+          {deleteError}
+        </p>
+      ) : null}
     </div>
   )
 }
 
 /* =========================================================== page root ==== */
 
-export function ProductsPage() {
+export function ProductsPage({ location }: { location?: 'pasar' }) {
   const [tab, setTab] = useState<Tab>('products')
+  const isPasar = location === 'pasar'
 
   return (
     <div>
       <PageHeader
-        title="Master Data"
-        description="Kelola produk, kategori, satuan, supplier, dan pelanggan dalam satu tempat."
+        title={isPasar ? 'Produk Pasar' : 'Master Data'}
+        description={isPasar
+          ? 'Daftar produk beserta stok yang sedang di pasar.'
+          : 'Kelola produk, kategori, satuan, supplier, dan pelanggan dalam satu tempat.'}
       />
-      <TabBar active={tab} onChange={setTab} />
-      {tab === 'products' && <ProductsTab />}
-      {tab === 'categories' && <CategoriesTab />}
-      {tab === 'units' && <UnitsTab />}
-      {tab === 'contacts' && <ContactsTab />}
+      {!isPasar && <TabBar active={tab} onChange={setTab} />}
+      {(isPasar || tab === 'products')  && <ProductsTab location={location} />}
+      {!isPasar && tab === 'categories' && <CategoriesTab />}
+      {!isPasar && tab === 'units'      && <UnitsTab />}
+      {!isPasar && tab === 'contacts'   && <ContactsTab />}
     </div>
   )
 }

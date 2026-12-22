@@ -1,8 +1,3 @@
-/**
- * Sidebar menu definition — flat list, permission-aware.
- * Stok (kartu stok + koreksi) hidup sebagai tab di dalam /inventory/stock.
- */
-
 import type { LucideIcon } from 'lucide-react'
 import {
   BarChart3,
@@ -11,7 +6,7 @@ import {
   Package,
   PackagePlus,
   ShoppingBag,
-  TrendingUp,
+  Store,
   UserCircle,
   Users,
   Warehouse,
@@ -30,20 +25,50 @@ export interface NavGroup {
   items: NavItem[]
 }
 
-export const NAV_GROUPS: NavGroup[] = [
+// ── Gudang ────────────────────────────────────────────────────────────────────
+export const GUDANG_NAV_GROUPS: NavGroup[] = [
   {
-    label: 'Menu Utama',
+    label: 'Gudang',
     items: [
-      { label: 'Dashboard',     path: '/dashboard',         icon: LayoutDashboard, permission: 'dashboard.view' },
-      { label: 'Produk',        path: '/master/products',   icon: Package,          permission: 'products.view' },
-      { label: 'Barang Masuk',    path: '/inventory/stock-in',  icon: PackagePlus,  permission: 'inventory.adjust.approve' },
-      { label: 'Pindah ke Pasar', path: '/inventory/market',    icon: ShoppingBag,  permission: 'inventory.adjust.approve' },
-      { label: 'Stok',          path: '/inventory/stock',   icon: Warehouse,        permission: 'inventory.view' },
-      { label: 'Penjualan',     path: '/sales',             icon: FileText,         permission: 'sales.view' },
-      { label: 'Laporan',       path: '/reports/stock',     icon: BarChart3,   permission: 'reports.view' },
-      { label: 'Laba Rugi',    path: '/reports/profit',    icon: TrendingUp,  permission: 'finance.view' },
-      { label: 'Pengguna',      path: '/settings/users',    icon: Users,            permission: 'users.manage' },
-      { label: 'Profil',        path: '/settings/profile',  icon: UserCircle,       permission: 'dashboard.view' },
+      { label: 'Dashboard',       path: '/dashboard',          icon: LayoutDashboard, permission: 'dashboard.view' },
+      { label: 'Produk',          path: '/master/products',    icon: Package,         permission: 'products.view' },
+      { label: 'Barang Masuk',    path: '/inventory/stock-in', icon: PackagePlus,     permission: 'inventory.adjust.approve' },
+      { label: 'Pindah ke Pasar', path: '/inventory/market',   icon: ShoppingBag,     permission: 'inventory.adjust.approve' },
+      { label: 'Stok',            path: '/inventory/stock',    icon: Warehouse,       permission: 'inventory.view' },
+      { label: 'Penjualan',       path: '/sales',              icon: FileText,        permission: 'sales.view' },
+      { label: 'Laporan',         path: '/reports/stock',      icon: BarChart3,       permission: 'reports.view' },
+    ],
+  },
+  {
+    label: 'Akun',
+    items: [
+      { label: 'Pengguna', path: '/settings/users',   icon: Users,       permission: 'users.manage' },
+      { label: 'Profil',   path: '/settings/profile', icon: UserCircle,  permission: 'dashboard.view' },
     ],
   },
 ]
+
+// ── Pasar ─────────────────────────────────────────────────────────────────────
+export const PASAR_NAV_GROUPS: NavGroup[] = [
+  {
+    label: 'Pasar',
+    items: [
+      { label: 'Dashboard',         path: '/pasar',                 icon: Store,          permission: 'dashboard.view' },
+      { label: 'Produk',            path: '/pasar/produk',          icon: Package,        permission: 'products.view' },
+      { label: 'Barang Masuk',      path: '/pasar/barang-masuk',    icon: PackagePlus,    permission: 'inventory.adjust.approve' },
+      { label: 'Penjualan',         path: '/pasar/penjualan',       icon: FileText,       permission: 'sales.view' },
+      { label: 'Laporan Stok',      path: '/pasar/laporan-stok',    icon: Warehouse,      permission: 'reports.view' },
+      { label: 'Laporan Penjualan', path: '/pasar/laporan-penjualan', icon: BarChart3,    permission: 'reports.view' },
+    ],
+  },
+  {
+    label: 'Akun',
+    items: [
+      { label: 'Pengguna', path: '/settings/users',   icon: Users,      permission: 'users.manage' },
+      { label: 'Profil',   path: '/settings/profile', icon: UserCircle, permission: 'dashboard.view' },
+    ],
+  },
+]
+
+// Legacy export — beberapa file lain mungkin masih import NAV_GROUPS
+export const NAV_GROUPS = GUDANG_NAV_GROUPS

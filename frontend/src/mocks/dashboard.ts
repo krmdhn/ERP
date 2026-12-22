@@ -1,25 +1,21 @@
-/**
- * Deterministic DEMO MODE dashboard data (PRD 6.2, 9.2).
- *
- * - Fixed, fictional values — no random numbers.
- * - Figures differ per period preset to exercise the filter UI.
- * - Dates are fixed fictional demo dates, clearly not production data.
- */
-
 import type {
   DashboardLowStockProduct,
+  DashboardPeriod,
   DashboardRecentTransaction,
   DashboardSummary,
-  DashboardPeriod,
+  GudangSummary,
+  MarketStockRow,
+  PasarSummary,
 } from '@/types/dashboard'
 
-/** Fixed demo "today" reference: 2026-12-08 (deterministic). */
 export const DEMO_TODAY = '2026-12-08'
 
-const BASE: DashboardSummary = {
+const BASE_GUDANG: GudangSummary = {
+  location: 'gudang',
   totalProducts: 42,
   totalAvailableStock: 15_360,
   lowStockCount: 4,
+  transferToMarketToday: 0,
   purchasesCount: 0,
   salesCount: 0,
   salesTotalAmount: 0,
@@ -29,46 +25,80 @@ const BASE: DashboardSummary = {
   movementAdjustment: 0,
 }
 
-export const DEMO_DASHBOARD: Record<DashboardPeriod, DashboardSummary> = {
-  today: {
-    ...BASE,
-    purchasesCount: 2,
-    salesCount: 5,
-    salesTotalAmount: 4_820_000,
-    purchasesTotalAmount: 9_150_000,
-    movementIn: 576,
-    movementOut: 96,
-    movementAdjustment: 0,
+const BASE_PASAR: PasarSummary = {
+  location: 'pasar',
+  totalMarketStock: 240,
+  salesCount: 0,
+  salesTotalAmount: 0,
+}
+
+export const DEMO_DASHBOARD: Record<'gudang' | 'pasar', Record<DashboardPeriod, DashboardSummary>> = {
+  gudang: {
+    today: {
+      ...BASE_GUDANG,
+      purchasesCount: 2,
+      salesCount: 5,
+      salesTotalAmount: 4_820_000,
+      purchasesTotalAmount: 9_150_000,
+      transferToMarketToday: 48,
+      movementIn: 576,
+      movementOut: 96,
+    },
+    last7: {
+      ...BASE_GUDANG,
+      purchasesCount: 6,
+      salesCount: 28,
+      salesTotalAmount: 32_450_000,
+      purchasesTotalAmount: 54_300_000,
+      transferToMarketToday: 0,
+      movementIn: 2_880,
+      movementOut: 1_152,
+      movementAdjustment: -24,
+    },
+    last30: {
+      ...BASE_GUDANG,
+      purchasesCount: 21,
+      salesCount: 112,
+      salesTotalAmount: 138_900_000,
+      purchasesTotalAmount: 219_600_000,
+      transferToMarketToday: 0,
+      movementIn: 11_520,
+      movementOut: 8_640,
+      movementAdjustment: -96,
+    },
+    custom: {
+      ...BASE_GUDANG,
+      purchasesCount: 9,
+      salesCount: 40,
+      salesTotalAmount: 51_720_000,
+      purchasesTotalAmount: 88_500_000,
+      transferToMarketToday: 0,
+      movementIn: 4_320,
+      movementOut: 2_496,
+      movementAdjustment: -48,
+    },
   },
-  last7: {
-    ...BASE,
-    purchasesCount: 6,
-    salesCount: 28,
-    salesTotalAmount: 32_450_000,
-    purchasesTotalAmount: 54_300_000,
-    movementIn: 2_880,
-    movementOut: 1_152,
-    movementAdjustment: -24,
-  },
-  last30: {
-    ...BASE,
-    purchasesCount: 21,
-    salesCount: 112,
-    salesTotalAmount: 138_900_000,
-    purchasesTotalAmount: 219_600_000,
-    movementIn: 11_520,
-    movementOut: 8_640,
-    movementAdjustment: -96,
-  },
-  custom: {
-    ...BASE,
-    purchasesCount: 9,
-    salesCount: 40,
-    salesTotalAmount: 51_720_000,
-    purchasesTotalAmount: 88_500_000,
-    movementIn: 4_320,
-    movementOut: 2_496,
-    movementAdjustment: -48,
+  pasar: {
+    today: {
+      ...BASE_PASAR,
+      salesCount: 3,
+      salesTotalAmount: 1_250_000,
+    },
+    last7: {
+      ...BASE_PASAR,
+      salesCount: 18,
+      salesTotalAmount: 7_800_000,
+    },
+    last30: {
+      ...BASE_PASAR,
+      salesCount: 72,
+      salesTotalAmount: 31_200_000,
+    },
+    custom: {
+      ...BASE_PASAR,
+      salesCount: 25,
+      salesTotalAmount: 10_500_000,
+    },
   },
 }
 
@@ -81,6 +111,7 @@ export const DEMO_RECENT: DashboardRecentTransaction[] = [
     party: 'PT Sumber Rejeki',
     totalAmount: 5_400_000,
     status: 'RECEIVED',
+    location: 'gudang',
   },
   {
     id: 2,
@@ -90,67 +121,49 @@ export const DEMO_RECENT: DashboardRecentTransaction[] = [
     party: 'Toko Makmur Jaya',
     totalAmount: 1_850_000,
     status: 'COMPLETED',
+    location: 'gudang',
   },
   {
     id: 3,
     referenceNumber: 'SO-2026-0002',
     type: 'sales',
+    date: '2026-12-08T11:05:00+07:00',
+    party: 'Pembeli Pasar',
+    totalAmount: 480_000,
+    status: 'COMPLETED',
+    location: 'pasar',
+  },
+  {
+    id: 4,
+    referenceNumber: 'SO-2026-0003',
+    type: 'sales',
     date: '2026-12-07T15:20:00+07:00',
     party: 'Warung Barokah',
     totalAmount: 640_000,
     status: 'COMPLETED',
+    location: 'gudang',
   },
   {
-    id: 4,
+    id: 5,
     referenceNumber: 'PO-2026-0002',
     type: 'purchase',
     date: '2026-12-07T08:05:00+07:00',
     party: 'CV Mitra Persada',
     totalAmount: 3_750_000,
     status: 'WAITING_RECEIPT',
-  },
-  {
-    id: 5,
-    referenceNumber: 'ADJ-2026-0001',
-    type: 'adjustment',
-    date: '2026-12-06T16:45:00+07:00',
-    party: 'Gudang Utama',
-    totalAmount: 0,
-    status: 'APPROVED',
+    location: 'gudang',
   },
 ]
 
 export const DEMO_LOW_STOCK: DashboardLowStockProduct[] = [
-  {
-    productId: 12,
-    sku: 'SKU-AMN-600',
-    name: 'Air Mineral 600 ml',
-    availableStock: 48,
-    baseUnit: 'pcs',
-    minimumStock: 120,
-  },
-  {
-    productId: 18,
-    sku: 'SKU-KPI-25',
-    name: 'Kopi Instan 25 g',
-    availableStock: 24,
-    baseUnit: 'pcs',
-    minimumStock: 60,
-  },
-  {
-    productId: 27,
-    sku: 'SKU-MIE-IR1',
-    name: 'Mi Instan Goreng',
-    availableStock: 96,
-    baseUnit: 'pcs',
-    minimumStock: 240,
-  },
-  {
-    productId: 33,
-    sku: 'SKU-SGM-1L',
-    name: 'Sabun Cair 1 L',
-    availableStock: 12,
-    baseUnit: 'pcs',
-    minimumStock: 36,
-  },
+  { productId: 12, sku: 'SKU-AMN-600', name: 'Air Mineral 600 ml', availableStock: 48,  baseUnit: 'pcs', minimumStock: 120 },
+  { productId: 18, sku: 'SKU-KPI-25',  name: 'Kopi Instan 25 g',   availableStock: 24,  baseUnit: 'pcs', minimumStock: 60  },
+  { productId: 27, sku: 'SKU-MIE-IR1', name: 'Mi Instan Goreng',   availableStock: 96,  baseUnit: 'pcs', minimumStock: 240 },
+  { productId: 33, sku: 'SKU-SGM-1L',  name: 'Sabun Cair 1 L',     availableStock: 12,  baseUnit: 'pcs', minimumStock: 36  },
+]
+
+export const DEMO_MARKET_STOCK: MarketStockRow[] = [
+  { productId: 12, sku: 'SKU-AMN-600', name: 'Air Mineral 600 ml', categoryName: 'Minuman',   marketStock: 120, baseUnit: 'pcs', marketAvgCost: 1_500 },
+  { productId: 18, sku: 'SKU-KPI-25',  name: 'Kopi Instan 25 g',   categoryName: 'Minuman',   marketStock: 60,  baseUnit: 'pcs', marketAvgCost: 2_200 },
+  { productId: 33, sku: 'SKU-SGM-1L',  name: 'Sabun Cair 1 L',     categoryName: 'Perawatan', marketStock: 60,  baseUnit: 'pcs', marketAvgCost: 8_500 },
 ]
