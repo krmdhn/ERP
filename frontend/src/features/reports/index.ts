@@ -1,4 +1,4 @@
 export { StockReportPage } from './StockReportPage'
-export { PurchaseReportPage } from './PurchaseReportPage'
+export { MovementsReportPage } from './MovementsReportPage'
 export { SalesReportPage } from './SalesReportPage'
-export { ValuationReportPage } from './ValuationReportPage'
+export { ProfitReportPage } from './ProfitReportPage'

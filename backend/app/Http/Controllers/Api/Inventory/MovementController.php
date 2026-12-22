@@ -20,7 +20,33 @@ class MovementController extends Controller
         if ($to = $request->date_to) $q->whereDate('created_at','<=',$to);
         $pp = min((int)$request->input('page_size',10),50);
         $data = $q->paginate($pp);
-        $items = $data->map(fn($m)=>['id'=>$m->id,'referenceNumber'=>$m->reference_number,'productName'=>$m->product?->name??'—','movementType'=>$m->movement_type,'quantity'=>(float)$m->quantity,'unit'=>$m->unit?->abbreviation??'?','quantityBase'=>(float)$m->quantity_base,'createdAt'=>$m->created_at?->toIso8601String(),'createdBy'=>$m->createdBy?->name??'—','description'=>$m->description??$m->reference_number]);
+        $items = $data->map(fn($m) => [
+            'id'             => $m->id,
+            'referenceNumber'=> $m->reference_number,
+            'productName'    => $m->product?->name ?? '—',
+            'movementType'   => $m->movement_type,
+            'movementLabel'  => $this->movementLabel($m),
+            'quantity'       => (float) $m->quantity,
+            'unit'           => $m->unit?->abbreviation ?? '?',
+            'quantityBase'   => (float) $m->quantity_base,
+            'createdAt'      => $m->created_at?->toIso8601String(),
+            'createdBy'      => $m->createdBy?->name ?? '—',
+            'description'    => $m->description ?? $m->reference_number,
+        ]);
         return response()->json(['items'=>$items,'total'=>$data->total(),'page'=>$data->currentPage(),'pageSize'=>$data->perPage()]);
+    }
+
+    private function movementLabel(StockMovement $m): string
+    {
+        if (str_starts_with($m->reference_number ?? '', 'PSR-')) {
+            return $m->movement_type === 'RETURN' ? 'Kembali dari Pasar' : 'Keluar ke Pasar';
+        }
+        return match ($m->movement_type) {
+            'IN'         => 'Masuk',
+            'OUT'        => 'Keluar',
+            'RETURN'     => 'Retur',
+            'ADJUSTMENT' => 'Penyesuaian',
+            default      => $m->movement_type,
+        };
     }
 }

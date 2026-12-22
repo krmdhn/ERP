@@ -13,7 +13,7 @@ class LoginRateLimitTest extends TestCase
 
     public function test_login_rate_limit_returns_429_after_limit(): void
     {
-        $this->createUser('admin_gudang', [
+        $this->createUser('admin', [
             'email'    => 'target@test.local',
             'password' => Hash::make('Correct@123'),
         ]);
@@ -34,13 +34,12 @@ class LoginRateLimitTest extends TestCase
         ]);
 
         $this->assertSame(429, $response->status(), '11th attempt within 1 minute must return 429.');
-        // Laravel uses Retry-After header
         $this->assertNotNull($response->headers->get('Retry-After'));
     }
 
     public function test_rate_limit_response_has_retry_after_header(): void
     {
-        $this->createUser('admin_gudang', [
+        $this->createUser('admin', [
             'email'    => 'target2@test.local',
             'password' => Hash::make('Correct@123'),
         ]);
@@ -63,7 +62,6 @@ class LoginRateLimitTest extends TestCase
 
     public function test_rate_limit_does_not_leak_account_existence(): void
     {
-        // Non-existent email — login returns 422 (generic), same as wrong password
         $response = $this->postJson('/api/auth/login', [
             'email'    => 'ghost@test.local',
             'password' => 'SomePass@1',
@@ -73,7 +71,7 @@ class LoginRateLimitTest extends TestCase
 
     public function test_different_email_not_blocked_by_other_email_limit(): void
     {
-        $this->createUser('admin_gudang', [
+        $this->createUser('admin', [
             'email'    => 'first@test.local',
             'password' => Hash::make('Correct@123'),
         ]);
@@ -85,7 +83,6 @@ class LoginRateLimitTest extends TestCase
             ]);
         }
 
-        // Different email — should NOT be throttled
         $response = $this->postJson('/api/auth/login', [
             'email'    => 'other@test.local',
             'password' => 'SomePass@1',

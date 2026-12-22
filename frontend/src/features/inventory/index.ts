@@ -1,3 +1,6 @@
+export { InventoryPage } from './InventoryPage'
 export { StockPage } from './StockPage'
+export { StockInPage } from './StockInPage'
 export { MovementsPage } from './MovementsPage'
 export { AdjustmentsPage } from './AdjustmentsPage'
+export { PindahPasarPage } from './PindahPasarPage'

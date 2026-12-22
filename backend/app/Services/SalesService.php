@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\ProductUnit;
 use App\Models\SalesOrder;
@@ -9,22 +10,6 @@ use App\Models\SalesOrderItem;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
-/**
- * SalesService — creates, posts, and cancels sales orders.
- *
- * Price authority (task §2):
- *   - selling_price is NEVER accepted from the frontend request.
- *   - PriceResolverService determines the authoritative price from
- *     product_prices (price_type='sale') based on the transaction date.
- *   - The resolved price is stored as a snapshot; future master-price
- *     changes do not affect historical transactions.
- *   - If no price exists for a product+unit on the transaction date,
- *     the transaction is rejected with a clear validation error.
- *
- * Decimal arithmetic (task §3):
- *   - All subtotal and total calculations use DecimalService (BCMath).
- *   - No native PHP float (*) for money values.
- */
 class SalesService
 {
     public function __construct(
@@ -36,14 +21,26 @@ class SalesService
     public function create(array $data, User $user): SalesOrder
     {
         return DB::transaction(function () use ($data, $user) {
+            // customer_id opsional — fallback ke Pelanggan Umum
+            $customerId = $data['customer_id'] ?? null;
+            if (! $customerId) {
+                $customerId = Customer::firstOrCreate(
+                    ['name' => 'Pelanggan Umum'],
+                    ['status' => 'active'],
+                )->id;
+            }
+
             $so = $this->numbers->withRetry(fn() => SalesOrder::create([
-                'sales_number' => $this->numbers->nextSalesNumber($data['date']),
-                'customer_id'  => $data['customer_id'],
-                'date'         => $data['date'],
-                'notes'        => $data['notes'] ?? null,
-                'status'       => 'DRAFT',
-                'total_amount' => '0.00',
-                'created_by'   => $user->id,
+                'sales_number'  => $this->numbers->nextSalesNumber($data['date']),
+                'customer_id'   => $customerId,
+                'customer_name' => isset($data['customer_name']) && trim($data['customer_name']) !== ''
+                                    ? trim($data['customer_name'])
+                                    : null,
+                'date'          => $data['date'],
+                'notes'         => $data['notes'] ?? null,
+                'status'        => 'DRAFT',
+                'total_amount'  => '0.00',
+                'created_by'    => $user->id,
             ]));
 
             $total = '0.00';
@@ -53,14 +50,12 @@ class SalesService
                     ->where('unit_id', $item['unit_id'])
                     ->firstOrFail();
 
-                // ── PRICE AUTHORITY: resolve from master, never from request ──
                 $sellingPrice = $this->prices->resolveSalePrice(
                     (int) $item['product_id'],
                     (int) $item['unit_id'],
                     $data['date'],
                 );
 
-                // ── BCMath arithmetic ─────────────────────────────────────────
                 $qty      = DecimalService::toQty($item['quantity']);
                 $subtotal = DecimalService::moneyMul($sellingPrice, $qty);
                 $total    = DecimalService::moneyAdd($total, $subtotal);
@@ -71,7 +66,7 @@ class SalesService
                     'unit_id'           => $item['unit_id'],
                     'conversion_factor' => DecimalService::toQty($pu->conversion_factor),
                     'quantity'          => $qty,
-                    'selling_price'     => $sellingPrice,   // snapshot from master
+                    'selling_price'     => $sellingPrice,
                     'subtotal'          => $subtotal,
                 ]);
             }
@@ -101,16 +96,23 @@ class SalesService
         foreach ($so->items as $item) {
             $baseQty = DecimalService::qtyMul($item->quantity, $item->conversion_factor);
 
-            $this->inventory->decreaseStock(
-                (int)    $item->product_id,
-                (float)  $baseQty,
-                         $so->sales_number,
-                         'sales',
-                (float)  $item->quantity,
-                (int)    $item->unit_id,
-                (float)  $item->conversion_factor,
-                         $user->id,
+            $avgCostSnapshot = $this->inventory->decreaseStock(
+                productId:        (int)   $item->product_id,
+                quantityBase:     (float) $baseQty,
+                referenceNumber:          $so->sales_number,
+                referenceType:            'sales',
+                quantity:         (float) $item->quantity,
+                unitId:           (int)   $item->unit_id,
+                conversionFactor: (float) $item->conversion_factor,
+                createdBy:                $user->id,
             );
+
+            $product = \App\Models\Product::find($item->product_id);
+            $unitCostToSave = ($product && $product->cost_price)
+                ? (string) $product->cost_price
+                : $avgCostSnapshot;
+
+            $item->update(['unit_cost' => $unitCostToSave]);
         }
 
         $so->update(['status' => 'COMPLETED']);

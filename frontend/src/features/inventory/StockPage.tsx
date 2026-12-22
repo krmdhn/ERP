@@ -47,7 +47,7 @@ export function StockPage() {
         align: 'right',
         render: (r) => (
           <Link
-            to={`/inventory/movements?productId=${r.productId}`}
+            to={`/inventory/stock?tab=movements&productId=${r.productId}`}
             className="text-sm font-medium text-primary-600 hover:text-primary-700"
           >
             Kartu Stok

@@ -8,10 +8,12 @@ import type {
   ListQuery,
   MovementFilter,
   StockFilter,
+  StockInInput,
   User,
 } from '@/types'
 
 const INVENTORY_KEY = ['inventory'] as const
+const DASHBOARD_KEY = ['dashboard'] as const
 
 export function useStockRows(filter: StockFilter = {}) {
   return useQuery({
@@ -34,32 +36,40 @@ export function useAdjustments(query: ListQuery = {}) {
   })
 }
 
+export function useStockIn() {
+  const { session } = useAuth()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: StockInInput) =>
+      getInventoryService().stockIn(input, session!.user as unknown as User),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: INVENTORY_KEY })
+      void qc.invalidateQueries({ queryKey: DASHBOARD_KEY })
+    },
+  })
+}
+
 export function useCreateAdjustment() {
   const { session } = useAuth()
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (input: AdjustmentInput) =>
-      getInventoryService().createAdjustment(input, (session?.user ?? null) as unknown as User),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: INVENTORY_KEY }),
+      getInventoryService().createAdjustment(input, session!.user as unknown as User),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: INVENTORY_KEY })
+      void qc.invalidateQueries({ queryKey: DASHBOARD_KEY })
+    },
   })
 }
 
-export function useReviewAdjustment() {
-  const { session } = useAuth()
+export function useMarketTransfer() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({
-      id,
-      approve,
-    }: {
-      id: number
-      approve: boolean
-    }) => {
-      const user = (session?.user ?? null) as unknown as User
-      return approve
-        ? getInventoryService().approveAdjustment(id, user)
-        : getInventoryService().rejectAdjustment(id, user)
+    mutationFn: (input: import('@/types').MarketTransferInput) =>
+      getInventoryService().marketTransfer(input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: INVENTORY_KEY })
+      void qc.invalidateQueries({ queryKey: DASHBOARD_KEY })
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: INVENTORY_KEY }),
   })
 }

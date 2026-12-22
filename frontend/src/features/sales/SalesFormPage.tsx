@@ -5,6 +5,9 @@
  * Frontend menampilkan harga dari master produk sebagai preview —
  * harga aktual yang berlaku dikonfirmasi dan disimpan oleh backend.
  * Frontend TIDAK mengirim selling_price ke API.
+ *
+ * finance.view: tampilkan harga modal per satuan (avg_cost × faktor konversi)
+ * sebagai info margin — tidak dikirim ke backend.
  */
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -13,7 +16,7 @@ import { PageHeader } from '@/components/shared'
 import { Button, Input, Select, Textarea } from '@/components/ui'
 import { formatNumberId, formatRupiah, todayIso } from '@/lib'
 import { useAuth } from '@/features'
-import { useCustomers, useProduct, useProducts, useUnits } from '@/hooks/useMaster'
+import { useProduct, useProducts, useUnits } from '@/hooks/useMaster'
 import { useCreateSale } from '@/hooks/useTransactions'
 import { useStockRows } from '@/hooks/useInventory'
 import type { SalesItemInput } from '@/types'
@@ -30,11 +33,13 @@ let lineSeq = 1
 function LineEditor({
   line,
   productOptions,
+  canFinance,
   onChange,
   onRemove,
 }: {
   line: Line
   productOptions: Array<{ value: string; label: string }>
+  canFinance: boolean
   onChange: (patch: Partial<Line>) => void
   onRemove: () => void
 }) {
@@ -51,7 +56,7 @@ function LineEditor({
     return { value: String(pu.unitId), label: `${u?.name ?? '?'} (×${pu.conversionFactor})` }
   })
 
-  // Preview price from master — backend will confirm the authoritative price.
+  // Preview harga jual dari master — backend konfirmasi harga aktual saat posting
   const previewPrice =
     line.unitId !== ''
       ? detail.data?.prices.find(
@@ -64,8 +69,21 @@ function LineEditor({
   const qty     = Number(line.quantity) || 0
   const baseQty = factor !== null ? qty * factor : null
 
-  // Show estimated subtotal from master price as preview only
   const estimatedSubtotal = previewPrice !== undefined ? qty * previewPrice : null
+
+  // Harga modal per satuan terpilih = avgCost (per pcs) × faktor konversi
+  // Hanya tampil jika finance.view, avgCost ada, dan satuan dipilih
+  const avgCostPerPcs = stock?.avgCost ?? 0
+  const modalPerSatuan =
+    canFinance && avgCostPerPcs > 0 && factor !== null
+      ? avgCostPerPcs * factor
+      : null
+
+  // Estimasi margin = harga jual - harga modal (per satuan terpilih)
+  const marginPerSatuan =
+    modalPerSatuan !== null && previewPrice !== undefined
+      ? previewPrice - modalPerSatuan
+      : null
 
   const insufficient =
     stock && baseQty !== null ? baseQty > stock.availableStock : false
@@ -74,29 +92,30 @@ function LineEditor({
     line.unitId !== '' && detail.data !== undefined && previewPrice === undefined
 
   return (
-    <li className="grid grid-cols-1 gap-2 rounded-md border border-neutral-200 p-3 md:grid-cols-[2fr_1.4fr_0.9fr_1fr_auto] md:items-end">
-      <Select
-        label="Produk"
-        value={line.productId === '' ? '' : String(line.productId)}
-        onChange={(e) =>
-          onChange({
-            productId: e.target.value === '' ? '' : Number(e.target.value),
-            unitId: '',
-            quantity: '',
-          })
-        }
-        options={productOptions}
-      />
-      <Select
-        label="Satuan"
-        value={line.unitId === '' ? '' : String(line.unitId)}
-        disabled={!detail.data}
-        onChange={(e) =>
-          onChange({ unitId: e.target.value === '' ? '' : Number(e.target.value) })
-        }
-        options={unitOptions}
-      />
-      <div>
+    <li className="rounded-md border border-neutral-200 bg-white p-3">
+      {/* Baris 1: input fields */}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[2fr_1.2fr_0.8fr_auto] sm:items-end">
+        <Select
+          label="Produk"
+          value={line.productId === '' ? '' : String(line.productId)}
+          onChange={(e) =>
+            onChange({
+              productId: e.target.value === '' ? '' : Number(e.target.value),
+              unitId: '',
+              quantity: '',
+            })
+          }
+          options={productOptions}
+        />
+        <Select
+          label="Satuan"
+          value={line.unitId === '' ? '' : String(line.unitId)}
+          disabled={!detail.data}
+          onChange={(e) =>
+            onChange({ unitId: e.target.value === '' ? '' : Number(e.target.value) })
+          }
+          options={unitOptions}
+        />
         <Input
           label="Jumlah"
           type="number"
@@ -104,45 +123,89 @@ function LineEditor({
           value={line.quantity}
           onChange={(e) => onChange({ quantity: e.target.value })}
         />
-        <p className="text-xs text-neutral-500">
-          Stok: {stock ? `${formatNumberId(stock.availableStock)} ${stock.baseUnit}` : '—'}
-        </p>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+          onClick={onRemove}
+          className="mb-0.5 self-end"
+        >
+          Hapus
+        </Button>
       </div>
-      <div className="flex flex-col gap-1 text-xs">
-        <p className="text-neutral-500">
-          Harga jual:{' '}
-          {previewPrice !== undefined
-            ? formatRupiah(previewPrice)
-            : line.unitId !== ''
-              ? '—'
-              : ''}
-        </p>
-        {noPriceWarning ? (
-          <p className="font-semibold text-warning-700">
-            Harga jual belum dikonfigurasi
-          </p>
-        ) : null}
-        {insufficient ? (
-          <p className="font-semibold text-destructive-600">Stok tidak cukup</p>
-        ) : null}
-        <p className="text-neutral-500">
-          Dasar: {baseQty !== null ? formatNumberId(baseQty) : '—'}
-        </p>
-        {estimatedSubtotal !== null ? (
-          <p className="font-semibold text-neutral-900">
-            ≈ {formatRupiah(estimatedSubtotal)}
-          </p>
-        ) : null}
-      </div>
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
-        onClick={onRemove}
-      >
-        Hapus
-      </Button>
+
+      {/* Baris 2: info ringkas */}
+      {(line.productId !== '' || line.unitId !== '') && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-neutral-100 pt-2 text-xs">
+          {/* Stok */}
+          <span className="text-neutral-500">
+            Stok:{' '}
+            <span className="font-medium text-neutral-700">
+              {stock ? `${formatNumberId(stock.availableStock)} ${stock.baseUnit}` : '—'}
+            </span>
+          </span>
+
+          {/* Harga jual */}
+          {line.unitId !== '' && (
+            <span className="text-neutral-500">
+              Harga jual:{' '}
+              <span className="font-medium text-neutral-700">
+                {previewPrice !== undefined ? formatRupiah(previewPrice) : '—'}
+              </span>
+            </span>
+          )}
+
+          {/* Kuantitas dasar */}
+          {baseQty !== null && (
+            <span className="text-neutral-500">
+              Dasar:{' '}
+              <span className="font-medium text-neutral-700">{formatNumberId(baseQty)}</span>
+            </span>
+          )}
+
+          {/* Estimasi subtotal */}
+          {estimatedSubtotal !== null && (
+            <span className="font-semibold text-neutral-900">
+              ≈ {formatRupiah(estimatedSubtotal)}
+            </span>
+          )}
+
+          {/* Harga modal + margin — hanya finance.view */}
+          {canFinance && line.unitId !== '' && (
+            <>
+              <span className="text-neutral-500">
+                Modal:{' '}
+                <span className="font-medium text-neutral-700">
+                  {modalPerSatuan !== null ? formatRupiah(modalPerSatuan) : '—'}
+                </span>
+              </span>
+              {marginPerSatuan !== null && (
+                <span
+                  className={
+                    marginPerSatuan >= 0
+                      ? 'font-semibold text-success-700'
+                      : 'font-semibold text-destructive-600'
+                  }
+                >
+                  Margin: {formatRupiah(marginPerSatuan)}
+                  {previewPrice && previewPrice > 0
+                    ? ` (${Math.round((marginPerSatuan / previewPrice) * 100)}%)`
+                    : ''}
+                </span>
+              )}
+            </>
+          )}
+
+          {/* Peringatan */}
+          {noPriceWarning && (
+            <span className="font-semibold text-warning-700">⚠ Harga jual belum dikonfigurasi</span>
+          )}
+          {insufficient && (
+            <span className="font-semibold text-destructive-600">⚠ Stok tidak cukup</span>
+          )}
+        </div>
+      )}
     </li>
   )
 }
@@ -150,7 +213,7 @@ function LineEditor({
 export function SalesFormPage() {
   const navigate          = useNavigate()
   const { hasPermission } = useAuth()
-  const [customerId, setCustomerId] = useState<number | ''>('')
+  const [customerName, setCustomerName] = useState('')
   const [date, setDate]             = useState(todayIso())
   const [notes, setNotes]           = useState('')
   const [lines, setLines]           = useState<Line[]>([
@@ -158,22 +221,20 @@ export function SalesFormPage() {
   ])
   const [error, setError] = useState<string | null>(null)
 
-  const customersQuery = useCustomers({ pageSize: 50 })
   const productsQuery  = useProducts({ pageSize: 100, status: 'active' })
   const create         = useCreateSale()
   const canManage      = hasPermission('sales.manage')
+  const canFinance     = hasPermission('finance.view')
 
   const productOptions = (productsQuery.data?.items ?? []).map((p) => ({
     value: String(p.id),
     label: `${p.sku} — ${p.name}`,
   }))
-  const activeCustomers = (customersQuery.data?.items ?? []).filter((c) => c.status === 'active')
 
   const validLines = lines.filter((l) => l.productId !== '' && l.unitId !== '')
 
-  const submit = (post: boolean) => {
+  const submit = (post: boolean, printAfter = false) => {
     setError(null)
-    if (customerId === '') return setError('Pelanggan wajib dipilih.')
     if (validLines.length === 0) return setError('Minimal satu baris produk wajib lengkap.')
     for (const l of lines) {
       if (l.productId !== '' || l.unitId !== '') {
@@ -188,14 +249,19 @@ export function SalesFormPage() {
       productId: Number(l.productId),
       unitId:    Number(l.unitId),
       quantity:  Number(l.quantity),
-      // selling_price NOT sent — backend resolves authoritative price
     }))
 
     create.mutate(
-      { customerId: Number(customerId), date, notes, items, post },
+      { customerName: customerName.trim() || undefined, date, notes, items, post },
       {
-        onSuccess: (so) => navigate(`/sales/${so.id}`, { replace: true }),
-        onError:   (e)  =>
+        onSuccess: (so) => {
+          if (printAfter && so.id) {
+            navigate(`/sales/${so.id}?print=1`, { replace: true })
+          } else {
+            navigate(`/sales/${so.id}`, { replace: true })
+          }
+        },
+        onError: (e) =>
           setError(e instanceof Error ? e.message : 'Gagal menyimpan transaksi.'),
       },
     )
@@ -231,14 +297,11 @@ export function SalesFormPage() {
             value={date}
             onChange={(e) => setDate(e.target.value)}
           />
-          <Select
-            label="Pelanggan"
-            required
-            value={customerId === '' ? '' : String(customerId)}
-            onChange={(e) =>
-              setCustomerId(e.target.value === '' ? '' : Number(e.target.value))
-            }
-            options={activeCustomers.map((c) => ({ value: String(c.id), label: c.name }))}
+          <Input
+            label="Nama Pelanggan"
+            value={customerName}
+            placeholder="Pelanggan Umum"
+            onChange={(e) => setCustomerName(e.target.value)}
           />
         </div>
 
@@ -253,6 +316,7 @@ export function SalesFormPage() {
                 key={line.key}
                 line={line}
                 productOptions={productOptions}
+                canFinance={canFinance}
                 onChange={(patch) =>
                   setLines((prev) =>
                     prev.map((l) => (l.key === line.key ? { ...l, ...patch } : l)),
@@ -317,6 +381,14 @@ export function SalesFormPage() {
             onClick={() => submit(false)}
           >
             Simpan Draft
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={!canManage || create.isPending}
+            onClick={() => submit(true, true)}
+          >
+            Simpan &amp; Cetak
           </Button>
           <Button
             type="submit"

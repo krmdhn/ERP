@@ -1,41 +1,104 @@
-/** Pengguna dan Role (PRD 4): daftar + ubah role/status (mock; API PENDING). */
+/** Pengguna (super_admin only): daftar admin, tambah, reset password, aktif/nonaktif. */
 
 import { useState } from 'react'
 import { DataTable, PageHeader, Pagination } from '@/components/shared'
 import type { DataTableColumn } from '@/components/shared'
-import { Badge, Button, Input, Modal, Select } from '@/components/ui'
+import { Badge, Button, Input, Modal } from '@/components/ui'
 import { ROLE_LABELS } from '@/config/permissions'
-import { permissionsForRole } from '@/config/permissions'
-import { useUsers, useUpdateUser } from '@/hooks/useUsers'
+import { useUsers, useCreateUser, useResetPassword, useUpdateUserStatus } from '@/hooks/useUsers'
 import { useAuth } from '@/features'
-import type { Role, User } from '@/types'
+import type { User } from '@/types'
 
-const ROLE_OPTIONS = (Object.keys(ROLE_LABELS) as Role[]).map((r) => ({
-  value: r,
-  label: ROLE_LABELS[r],
-}))
+type ModalMode = 'create' | 'resetPassword' | 'none'
 
 export function UsersPage() {
   const { session } = useAuth()
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
-  const [editing, setEditing] = useState<User | null>(null)
-  const [role, setRole] = useState<Role>('staff_gudang')
+  const [mode, setMode] = useState<ModalMode>('none')
+  const [target, setTarget] = useState<User | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const query = useUsers({ search, page, pageSize: 10 })
-  const update = useUpdateUser()
+  // Create form state
+  const [newName, setNewName] = useState('')
+  const [newEmail, setNewEmail] = useState('')
+  const [newPassword, setNewPassword] = useState('')
 
-  const openEdit = (user: User) => {
-    setEditing(user)
-    setRole(user.role)
+  // Reset password state
+  const [newPw, setNewPw] = useState('')
+
+  const query = useUsers({ search, page, pageSize: 10 })
+  const createUser = useCreateUser()
+  const resetPassword = useResetPassword()
+  const updateStatus = useUpdateUserStatus()
+
+  const closeModal = () => {
+    setMode('none')
+    setTarget(null)
+    setError(null)
+    setNewName('')
+    setNewEmail('')
+    setNewPassword('')
+    setNewPw('')
+  }
+
+  const openCreate = () => {
+    setMode('create')
     setError(null)
   }
 
+  const openResetPassword = (user: User) => {
+    setTarget(user)
+    setNewPw('')
+    setError(null)
+    setMode('resetPassword')
+  }
+
+  const handleCreate = () => {
+    setError(null)
+    createUser.mutate(
+      { name: newName, email: newEmail, password: newPassword },
+      {
+        onSuccess: closeModal,
+        onError: (e) => setError(e instanceof Error ? e.message : 'Gagal membuat akun.'),
+      },
+    )
+  }
+
+  const handleResetPassword = () => {
+    if (!target) return
+    setError(null)
+    resetPassword.mutate(
+      { id: target.id, password: newPw },
+      {
+        onSuccess: closeModal,
+        onError: (e) => setError(e instanceof Error ? e.message : 'Gagal mereset kata sandi.'),
+      },
+    )
+  }
+
+  const handleToggleStatus = (user: User) => {
+    updateStatus.mutate(
+      { id: user.id, status: user.status === 'active' ? 'inactive' : 'active' },
+      { onError: (e) => setError(e instanceof Error ? e.message : 'Gagal mengubah status.') },
+    )
+  }
+
+  const isSelf = (u: User) => u.id === session?.user.id
+  const isSuperAdmin = (u: User) => u.role === 'super_admin'
+
   const columns: Array<DataTableColumn<User>> = [
-    { key: 'name', header: 'Nama', render: (u) => <span className="font-medium text-neutral-900">{u.name}</span> },
+    {
+      key: 'name',
+      header: 'Nama',
+      render: (u) => <span className="font-medium text-neutral-900">{u.name}</span>,
+    },
     { key: 'email', header: 'Email', render: (u) => u.email },
-    { key: 'role', header: 'Role', render: (u) => <Badge variant="info">{ROLE_LABELS[u.role]}</Badge> },
+    {
+      key: 'role',
+      header: 'Role',
+      render: (u) => <Badge variant="info">{ROLE_LABELS[u.role]}</Badge>,
+    },
     {
       key: 'status',
       header: 'Status',
@@ -49,22 +112,36 @@ export function UsersPage() {
       key: 'actions',
       header: 'Aksi',
       align: 'right',
-      render: (u) =>
-        u.id === session?.user.id ? (
-          <span className="text-xs text-neutral-400">Akun Anda</span>
-        ) : (
-          <Button size="sm" variant="secondary" onClick={() => openEdit(u)}>
-            Ubah
-          </Button>
-        ),
+      render: (u) => {
+        if (isSelf(u)) return <span className="text-xs text-neutral-400">Akun Anda</span>
+        if (isSuperAdmin(u)) return <span className="text-xs text-neutral-400">Super Admin</span>
+        return (
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="secondary" onClick={() => openResetPassword(u)}>
+              Reset Kata Sandi
+            </Button>
+            <Button
+              size="sm"
+              variant={u.status === 'active' ? 'destructive' : 'secondary'}
+              onClick={() => handleToggleStatus(u)}
+              loading={updateStatus.isPending}
+            >
+              {u.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}
+            </Button>
+          </div>
+        )
+      },
     },
   ]
 
   return (
     <div>
       <PageHeader
-        title="Pengguna dan Role"
-        description="Kelola role dan status akun. Permission mengikuti role (mock; menunggu matrix backend)."
+        title="Pengguna"
+        description="Kelola akun admin. Hanya super_admin yang dapat mengakses halaman ini."
+        actions={
+          <Button onClick={openCreate}>+ Tambah Admin</Button>
+        }
       />
 
       <div className="mb-3 max-w-xs">
@@ -100,70 +177,77 @@ export function UsersPage() {
         />
       ) : null}
 
+      {/* Modal: Tambah Admin */}
       <Modal
-        open={editing !== null}
-        onClose={() => setEditing(null)}
-        title={`Ubah Pengguna — ${editing?.name ?? ''}`}
+        open={mode === 'create'}
+        onClose={closeModal}
+        title="Tambah Admin"
         size="sm"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setEditing(null)}>
+            <Button variant="secondary" onClick={closeModal}>
               Batal
             </Button>
-            <Button
-              loading={update.isPending}
-              onClick={() => {
-                if (!editing) return
-                update.mutate(
-                  { id: editing.id, role, status: editing.status },
-                  {
-                    onSuccess: () => setEditing(null),
-                    onError: (e) =>
-                      setError(e instanceof Error ? e.message : 'Gagal menyimpan.'),
-                  },
-                )
-              }}
-            >
+            <Button loading={createUser.isPending} onClick={handleCreate}>
               Simpan
             </Button>
           </>
         }
       >
         <div className="flex flex-col gap-4">
-          <Select
-            label="Role"
-            value={role}
-            onChange={(e) => setRole(e.target.value as Role)}
-            options={ROLE_OPTIONS}
+          <Input
+            label="Nama"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="Nama lengkap"
           />
-          <div>
-            <p className="mb-1 text-sm font-medium text-neutral-700">Permission ({role}):</p>
-            <div className="flex flex-wrap gap-1.5">
-              {permissionsForRole(role).map((p) => (
-                <Badge key={p}>{p}</Badge>
-              ))}
-            </div>
-          </div>
-          <Button
-            variant={editing?.status === 'active' ? 'destructive' : 'secondary'}
-            size="sm"
-            onClick={() => {
-              if (!editing) return
-              update.mutate(
-                {
-                  id: editing.id,
-                  status: editing.status === 'active' ? 'inactive' : 'active',
-                },
-                {
-                  onSuccess: () => setEditing(null),
-                  onError: (e) =>
-                    setError(e instanceof Error ? e.message : 'Gagal menyimpan.'),
-                },
-              )
-            }}
-          >
-            {editing?.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'} Akun
-          </Button>
+          <Input
+            label="Email"
+            type="email"
+            value={newEmail}
+            onChange={(e) => setNewEmail(e.target.value)}
+            placeholder="email@contoh.com"
+          />
+          <Input
+            label="Kata Sandi"
+            type="password"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="Min. 8 karakter, huruf besar + angka"
+          />
+          {error ? (
+            <p role="alert" className="text-sm text-destructive-600">
+              {error}
+            </p>
+          ) : null}
+        </div>
+      </Modal>
+
+      {/* Modal: Reset Kata Sandi */}
+      <Modal
+        open={mode === 'resetPassword'}
+        onClose={closeModal}
+        title={`Reset Kata Sandi — ${target?.name ?? ''}`}
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" onClick={closeModal}>
+              Batal
+            </Button>
+            <Button loading={resetPassword.isPending} onClick={handleResetPassword}>
+              Reset
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <Input
+            label="Kata Sandi Baru"
+            type="password"
+            value={newPw}
+            onChange={(e) => setNewPw(e.target.value)}
+            placeholder="Min. 8 karakter, huruf besar + angka"
+          />
           {error ? (
             <p role="alert" className="text-sm text-destructive-600">
               {error}

@@ -14,7 +14,7 @@ class AuthTest extends TestCase
 
     public function test_login_succeeds_with_valid_credentials(): void
     {
-        $user = $this->createUser('admin_gudang', [
+        $user = $this->createUser('admin', [
             'email'    => 'admin@test.local',
             'password' => Hash::make('Correct@123'),
         ]);
@@ -26,13 +26,13 @@ class AuthTest extends TestCase
 
         $response->assertStatus(200)
             ->assertJsonPath('data.email', 'admin@test.local')
-            ->assertJsonPath('data.role', 'admin_gudang');
+            ->assertJsonPath('data.role', 'admin');
         $this->assertNotEmpty($response->json('data.permissions'));
     }
 
     public function test_login_fails_with_wrong_password(): void
     {
-        $this->createUser('admin_gudang', [
+        $this->createUser('admin', [
             'email'    => 'admin@test.local',
             'password' => Hash::make('Correct@123'),
         ]);
@@ -48,7 +48,7 @@ class AuthTest extends TestCase
 
     public function test_login_fails_for_inactive_user(): void
     {
-        $this->createUser('admin_gudang', [
+        $this->createUser('admin', [
             'email'    => 'inactive@test.local',
             'password' => Hash::make('Correct@123'),
             'status'   => 'inactive',
@@ -78,13 +78,13 @@ class AuthTest extends TestCase
 
     public function test_me_returns_session_user(): void
     {
-        $user = $this->createUser('staff_gudang');
+        $user = $this->createUser('admin');
         $this->actingAsApi($user);
 
         $response = $this->getJson('/api/auth/me');
         $response->assertStatus(200)
-            ->assertJsonPath('data.email', 'staff_gudang@test.local')
-            ->assertJsonPath('data.role', 'staff_gudang');
+            ->assertJsonPath('data.email', 'admin@test.local')
+            ->assertJsonPath('data.role', 'admin');
     }
 
     public function test_csrf_cookie_endpoint_returns_no_content(): void
@@ -98,5 +98,19 @@ class AuthTest extends TestCase
         $response = $this->getJson('/api/categories');
         $response->assertStatus(401);
     }
-}
 
+    public function test_inactive_user_session_rejected_with_401(): void
+    {
+        $user = $this->createUser('admin', [
+            'email'  => 'willbeinactive@test.local',
+            'status' => 'active',
+        ]);
+        $this->actingAsApi($user);
+
+        // Deactivate the user
+        $user->update(['status' => 'inactive']);
+
+        // Session must be rejected now
+        $this->getJson('/api/auth/me')->assertStatus(401);
+    }
+}

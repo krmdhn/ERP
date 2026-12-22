@@ -42,7 +42,10 @@ class RouteServiceProvider extends ServiceProvider
 
             // Login route needs its own throttling (throttle:auth) without the
             // generic api limiter stacking headers — registered without 'api' group.
-            Route::middleware('throttle:auth')
+            Route::middleware([
+                    \Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class,
+                    'throttle:auth',
+                ])
                 ->prefix('api')
                 ->group(base_path('routes/login.php'));
 

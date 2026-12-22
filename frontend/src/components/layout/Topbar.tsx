@@ -1,16 +1,23 @@
 /**
- * Top navigation bar: mobile menu toggle, page title area, user info,
- * logout, and the visible DEMO MODE indicator when mock mode is active.
+ * Top navigation bar: mobile menu toggle, low-stock notification bell,
+ * user info, logout, and the visible DEMO MODE indicator when mock mode active.
  */
 
-import { LogOut, Menu } from 'lucide-react'
-import { Button } from '@/components/ui'
+import { useState } from 'react'
+import { Bell, LogOut, Menu } from 'lucide-react'
+import { Badge, Button, Modal } from '@/components/ui'
+import { formatNumberId } from '@/lib'
 import { env, ROLE_LABELS } from '@/config'
 import { useAuth } from '@/features'
+import { useDashboardLowStock } from '@/hooks/useDashboard'
 
 export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   const { session, logout } = useAuth()
   const user = session?.user
+  const lowStockQuery = useDashboardLowStock()
+  const [bellOpen, setBellOpen] = useState(false)
+
+  const lowStock = lowStockQuery.data ?? []
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-neutral-200 bg-white/95 px-4 backdrop-blur sm:px-6">
@@ -24,6 +31,21 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
       </button>
 
       <div className="flex-1" />
+
+      {/* Low-stock notification bell */}
+      <button
+        type="button"
+        onClick={() => setBellOpen(true)}
+        aria-label={`Produk stok menipis: ${lowStock.length}`}
+        className="relative flex h-9 w-9 items-center justify-center rounded-md text-neutral-600 hover:bg-neutral-100"
+      >
+        <Bell aria-hidden="true" className="h-5 w-5" />
+        {lowStock.length > 0 ? (
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive-600 px-1 text-[10px] font-bold leading-none text-white">
+            {lowStock.length > 99 ? '99+' : lowStock.length}
+          </span>
+        ) : null}
+      </button>
 
       {env.useMock ? (
         <span
@@ -61,6 +83,49 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
           </Button>
         </div>
       ) : null}
+
+      {/* Low-stock list modal */}
+      <Modal
+        open={bellOpen}
+        onClose={() => setBellOpen(false)}
+        title={`Produk Stok Menipis (${lowStock.length})`}
+        size="sm"
+        footer={
+          <Button variant="secondary" onClick={() => setBellOpen(false)}>
+            Tutup
+          </Button>
+        }
+      >
+        {lowStockQuery.isPending ? (
+          <p className="text-sm text-neutral-500">Memuat…</p>
+        ) : lowStockQuery.isError ? (
+          <p role="alert" className="text-sm text-destructive-600">
+            Gagal memuat data stok.
+          </p>
+        ) : lowStock.length === 0 ? (
+          <p className="text-sm text-neutral-500">Tidak ada produk dengan stok menipis.</p>
+        ) : (
+          <ul className="divide-y divide-neutral-100">
+            {lowStock.map((p) => (
+              <li key={p.productId} className="flex items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-neutral-900">{p.name}</p>
+                  <p className="font-mono text-xs text-neutral-500">{p.sku}</p>
+                </div>
+                <div className="flex items-center gap-2 text-xs whitespace-nowrap">
+                  <span className="text-neutral-600">
+                    Sisa: <strong>{formatNumberId(p.availableStock)} {p.baseUnit}</strong>
+                  </span>
+                  <span className="text-neutral-400">
+                    / min: {formatNumberId(p.minimumStock)}
+                  </span>
+                  <Badge variant="warning">Menipis</Badge>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Modal>
     </header>
   )
 }

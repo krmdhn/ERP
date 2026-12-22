@@ -12,84 +12,49 @@ class RolesAndPermissionsSeeder extends Seeder
     {
         app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
 
-        $permissions = [
+        // ── Admin permissions ────────────────────────────────────────────────
+        $adminPermissions = [
             'dashboard.view',
-            'users.manage',
-            'roles.manage',
-            'products.manage',
             'products.view',
-            // Split read vs manage for categories and units (task §4):
-            // All roles that handle transactions need read access to pick
-            // categories/units without getting write access to master data.
             'categories.view',
-            'categories.manage',
             'units.view',
-            'units.manage',
-            'suppliers.manage',
-            'suppliers.view',
-            'customers.manage',
-            'customers.view',
             'inventory.view',
-            'inventory.adjust.request',
-            'inventory.adjust.approve',
-            'purchases.manage',
-            'purchases.view',
-            'sales.manage',
+            'customers.view',
+            'customers.manage',
             'sales.view',
+            'sales.manage',
             'sales.invoice',
             'reports.view',
-            'integrations.manage',
         ];
 
-        foreach ($permissions as $perm) {
+        // ── super_admin: semua admin + write access + finance.view ───────────
+        $superAdminPermissions = array_merge($adminPermissions, [
+            'users.manage',
+            'products.manage',
+            'categories.manage',
+            'units.manage',
+            'suppliers.view',
+            'suppliers.manage',
+            'inventory.adjust.request',
+            'inventory.adjust.approve',
+            'purchases.view',
+            'purchases.manage',
+            'integrations.manage',
+            'finance.view',   // harga modal / avg_cost — super_admin only
+        ]);
+
+        $allPermissions = array_unique(array_merge($adminPermissions, $superAdminPermissions));
+
+        foreach ($allPermissions as $perm) {
             Permission::firstOrCreate(['name' => $perm, 'guard_name' => 'web']);
         }
 
+        // ── Hapus role yang sudah tidak ada ───────────────────────────────────
+        Role::whereNotIn('name', ['super_admin', 'admin'])->delete();
+
         $roles = [
-            'super_admin' => $permissions,
-
-            'admin_gudang' => [
-                'dashboard.view',
-                'products.manage', 'products.view',
-                'categories.view', 'categories.manage',
-                'units.view',      'units.manage',
-                'suppliers.manage', 'suppliers.view',
-                'customers.view',
-                'inventory.view', 'inventory.adjust.approve',
-                'purchases.manage', 'purchases.view',
-                'reports.view',
-            ],
-
-            'staff_gudang' => [
-                'dashboard.view',
-                'products.view',
-                'categories.view',  // needed to filter products by category
-                'units.view',       // needed to select units on adjustments/purchases
-                'suppliers.view',
-                'inventory.view', 'inventory.adjust.request',
-                'purchases.view',
-            ],
-
-            'staff_penjualan' => [
-                'dashboard.view',
-                'products.view',
-                'categories.view',  // needed for product filter
-                'units.view',       // needed to select unit on sales form
-                'inventory.view',
-                'customers.view', 'customers.manage',
-                'sales.manage', 'sales.view', 'sales.invoice',
-            ],
-
-            'management' => [
-                'dashboard.view',
-                'products.view',
-                'categories.view',
-                'units.view',
-                'inventory.view',
-                'purchases.view',
-                'sales.view',
-                'reports.view',
-            ],
+            'super_admin' => $superAdminPermissions,
+            'admin'       => $adminPermissions,
         ];
 
         foreach ($roles as $roleName => $rolePerms) {

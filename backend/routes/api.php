@@ -1,16 +1,17 @@
 <?php
+
 use App\Http\Controllers\Api\Auth\AuthController;
 use App\Http\Controllers\Api\Dashboard\DashboardController;
-use App\Http\Controllers\Api\Integration\GoogleSheetsController;
 use App\Http\Controllers\Api\Inventory\AdjustmentController;
+use App\Http\Controllers\Api\Inventory\MarketTransferController;
 use App\Http\Controllers\Api\Inventory\MovementController;
 use App\Http\Controllers\Api\Inventory\StockController;
+use App\Http\Controllers\Api\Inventory\StockInController;
 use App\Http\Controllers\Api\Master\CategoryController;
 use App\Http\Controllers\Api\Master\CustomerController;
 use App\Http\Controllers\Api\Master\ProductController;
 use App\Http\Controllers\Api\Master\SupplierController;
 use App\Http\Controllers\Api\Master\UnitController;
-use App\Http\Controllers\Api\Purchase\PurchaseOrderController;
 use App\Http\Controllers\Api\Report\ReportController;
 use App\Http\Controllers\Api\Sales\SalesOrderController;
 use App\Http\Controllers\Api\Settings\UserController;
@@ -19,24 +20,20 @@ use Illuminate\Support\Facades\Route;
 // Public: CSRF cookie (Sanctum SPA — standard endpoint)
 Route::get('/sanctum/csrf-cookie', [\Laravel\Sanctum\Http\Controllers\CsrfCookieController::class, 'show']);
 
-// Auth — login route lives in routes/login.php (own throttle:auth, no api group)
-
 Route::middleware('auth:sanctum')->group(function () {
 
-    // ── Auth ────────────────────────────────────────────────────────────────
+    // ── Auth ─────────────────────────────────────────────────────────────────
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
 
-    // ── Dashboard ────────────────────────────────────────────────────────────
-    // All authenticated users with dashboard.view may access.
+    // ── Dashboard ─────────────────────────────────────────────────────────────
     Route::middleware('can:dashboard.view')->group(function () {
         Route::get('/dashboard/summary', [DashboardController::class, 'summary']);
         Route::get('/dashboard/recent-transactions', [DashboardController::class, 'recentTransactions']);
         Route::get('/dashboard/low-stock', [DashboardController::class, 'lowStock']);
     });
 
-    // ── Master Data — Read ───────────────────────────────────────────────────
-    // products.view covers read-only access to all master lists
+    // ── Master Data — Read ────────────────────────────────────────────────────
     Route::middleware('can:products.view')->group(function () {
         Route::get('/products', [ProductController::class, 'index']);
         Route::get('/products/{product}', [ProductController::class, 'show']);
@@ -74,43 +71,27 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/customers/{customer}', [CustomerController::class, 'update']);
     });
 
-    // ── Master Data — Manage ─────────────────────────────────────────────────
+    // ── Master Data — Manage ──────────────────────────────────────────────────
     Route::middleware('can:products.manage')->group(function () {
         Route::post('/products', [ProductController::class, 'store']);
         Route::put('/products/{product}', [ProductController::class, 'update']);
         Route::patch('/products/{product}/status', [ProductController::class, 'setStatus']);
     });
 
-    // ── Inventory ────────────────────────────────────────────────────────────
+    // ── Inventory ─────────────────────────────────────────────────────────────
     Route::middleware('can:inventory.view')->group(function () {
         Route::get('/inventory/stock', [StockController::class, 'index']);
         Route::get('/inventory/movements', [MovementController::class, 'index']);
         Route::get('/inventory/adjustments', [AdjustmentController::class, 'index']);
     });
 
-    Route::middleware('can:inventory.adjust.request')->group(function () {
-        Route::post('/inventory/adjustments', [AdjustmentController::class, 'store']);
-    });
-
     Route::middleware('can:inventory.adjust.approve')->group(function () {
-        Route::post('/inventory/adjustments/{adjustment}/approve', [AdjustmentController::class, 'approve']);
-        Route::post('/inventory/adjustments/{adjustment}/reject', [AdjustmentController::class, 'reject']);
+        Route::post('/inventory/stock-in', [StockInController::class, 'store']);
+        Route::post('/inventory/adjustments', [AdjustmentController::class, 'store']);
+        Route::post('/inventory/market', [MarketTransferController::class, 'store']);
     });
 
-    // ── Purchases ────────────────────────────────────────────────────────────
-    Route::middleware('can:purchases.view')->group(function () {
-        Route::get('/purchases', [PurchaseOrderController::class, 'index']);
-        Route::get('/purchases/{purchaseOrder}', [PurchaseOrderController::class, 'show']);
-    });
-
-    Route::middleware('can:purchases.manage')->group(function () {
-        Route::post('/purchases', [PurchaseOrderController::class, 'store']);
-        Route::post('/purchases/{purchaseOrder}/post', [PurchaseOrderController::class, 'post']);
-        Route::post('/purchases/{purchaseOrder}/receive', [PurchaseOrderController::class, 'receive']);
-        Route::post('/purchases/{purchaseOrder}/cancel', [PurchaseOrderController::class, 'cancel']);
-    });
-
-    // ── Sales ────────────────────────────────────────────────────────────────
+    // ── Sales ─────────────────────────────────────────────────────────────────
     Route::middleware('can:sales.view')->group(function () {
         Route::get('/sales', [SalesOrderController::class, 'index']);
         Route::get('/sales/{salesOrder}', [SalesOrderController::class, 'show']);
@@ -126,25 +107,22 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/sales/{salesOrder}/invoice', [SalesOrderController::class, 'invoice']);
     });
 
-    // ── Reports ──────────────────────────────────────────────────────────────
+    // ── Reports (stock, movements, sales) ─────────────────────────────────────
     Route::middleware('can:reports.view')->group(function () {
-        Route::get('/reports/stock', [ReportController::class, 'stock']);
-        Route::get('/reports/purchases', [ReportController::class, 'purchases']);
-        Route::get('/reports/sales', [ReportController::class, 'sales']);
-        Route::get('/reports/valuation', [ReportController::class, 'valuation']);
+        Route::get('/reports/stock',     [ReportController::class, 'stock']);
+        Route::get('/reports/movements', [ReportController::class, 'movements']);
+        Route::get('/reports/sales',     [ReportController::class, 'sales']);
+        Route::get('/reports/profit',    [ReportController::class, 'profit']);
+        Route::get('/reports/{report}/export', [ReportController::class, 'export']);
     });
 
-    // ── Google Sheets integration ────────────────────────────────────────────
-    Route::middleware('can:integrations.manage')->group(function () {
-        Route::get('/integrations/google-sheets/status', [GoogleSheetsController::class, 'status']);
-        Route::post('/integrations/google-sheets/sync', [GoogleSheetsController::class, 'syncNow']);
-        Route::post('/integrations/google-sheets/retry/{id}', [GoogleSheetsController::class, 'retry']);
-    });
-
-    // ── Settings — user management ───────────────────────────────────────────
+    // ── Settings — user management (super_admin only) ─────────────────────────
     Route::middleware('can:users.manage')->group(function () {
-        Route::get('/users', [UserController::class, 'index']);
-        Route::patch('/users/{user}/role', [UserController::class, 'updateRole']);
-        Route::patch('/users/{user}/status', [UserController::class, 'updateStatus']);
+        Route::get('/users',                   [UserController::class, 'index']);
+        Route::post('/users',                  [UserController::class, 'store']);
+        Route::patch('/users/{user}/password', [UserController::class, 'resetPassword']);
+        Route::patch('/users/{user}/status',   [UserController::class, 'updateStatus']);
     });
+
+    Route::post('/auth/change-password', [UserController::class, 'changePassword']);
 });

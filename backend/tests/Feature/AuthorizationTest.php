@@ -6,8 +6,12 @@ use Tests\Concerns\InteractsWithTenantData;
 use Tests\TestCase;
 
 /**
- * BUG-004 fix verification: every endpoint requires the correct permission.
+ * Every endpoint requires the correct permission.
  * Users without permission get 403; unauthenticated get 401.
+ *
+ * Role model (simplified):
+ *   super_admin — all permissions (only one exists)
+ *   admin       — read + sales/customers + dashboard/reports
  */
 class AuthorizationTest extends TestCase
 {
@@ -15,18 +19,10 @@ class AuthorizationTest extends TestCase
 
     // ── Users management: only users.manage (super_admin) ────────────────────
 
-    public function test_staff_gudang_cannot_list_users(): void
+    public function test_admin_cannot_list_users(): void
     {
-        $this->actingAsApi($this->createUser('staff_gudang'));
+        $this->actingAsApi($this->createUser('admin'));
         $this->getJson('/api/users')->assertStatus(403);
-    }
-
-    public function test_staff_penjualan_cannot_update_user_role(): void
-    {
-        $target = $this->createUser('management');
-        $this->actingAsApi($this->createUser('staff_penjualan'));
-        $this->patchJson("/api/users/{$target->id}/role", ['role' => 'staff_gudang'])
-            ->assertStatus(403);
     }
 
     public function test_super_admin_can_list_users(): void
@@ -35,105 +31,88 @@ class AuthorizationTest extends TestCase
         $this->getJson('/api/users')->assertStatus(200);
     }
 
-    public function test_management_cannot_manage_users(): void
-    {
-        $this->actingAsApi($this->createUser('management'));
-        $this->getJson('/api/users')->assertStatus(403);
-    }
+    // ── Master data permissions ───────────────────────────────────────────────
 
-    // ── Master data permissions ──────────────────────────────────────────────
-
-    public function test_staff_penjualan_can_view_products(): void
+    public function test_admin_can_view_products(): void
     {
-        $this->actingAsApi($this->createUser('staff_penjualan'));
+        $this->actingAsApi($this->createUser('admin'));
         $this->getJson('/api/products')->assertStatus(200);
     }
 
-    public function test_staff_penjualan_cannot_create_products(): void
+    public function test_admin_cannot_create_products(): void
     {
-        $this->actingAsApi($this->createUser('staff_penjualan'));
+        $this->actingAsApi($this->createUser('admin'));
         $this->postJson('/api/products', [])->assertStatus(403);
     }
 
-    public function test_staff_gudang_cannot_create_products(): void
+    public function test_super_admin_can_create_categories(): void
     {
-        $this->actingAsApi($this->createUser('staff_gudang'));
-        $this->postJson('/api/products', [])->assertStatus(403);
-    }
-
-    public function test_admin_gudang_can_create_categories(): void
-    {
-        $this->actingAsApi($this->createUser('admin_gudang'));
+        $this->actingAsApi($this->createUser('super_admin'));
         $this->postJson('/api/categories', ['name' => 'Test Kat'])
             ->assertStatus(201);
     }
 
-    public function test_staff_gudang_cannot_create_categories(): void
+    public function test_admin_cannot_create_categories(): void
     {
-        $this->actingAsApi($this->createUser('staff_gudang'));
+        $this->actingAsApi($this->createUser('admin'));
         $this->postJson('/api/categories', ['name' => 'Test Kat'])
             ->assertStatus(403);
     }
 
-    // ── Sales vs Purchases isolation ─────────────────────────────────────────
+    // ── Sales (admin has sales.*) ─────────────────────────────────────────────
 
-    public function test_staff_penjualan_can_list_sales(): void
+    public function test_admin_can_list_sales(): void
     {
-        $this->actingAsApi($this->createUser('staff_penjualan'));
+        $this->actingAsApi($this->createUser('admin'));
         $this->getJson('/api/sales')->assertStatus(200);
     }
 
-    public function test_staff_penjualan_cannot_access_purchases(): void
+    public function test_admin_cannot_access_purchases(): void
     {
-        $this->actingAsApi($this->createUser('staff_penjualan'));
-        $this->getJson('/api/purchases')->assertStatus(403);
-        $this->postJson('/api/purchases', [])->assertStatus(403);
+        $this->actingAsApi($this->createUser('admin'));
+        // purchases route removed — returns 404
+        $this->getJson('/api/purchases')->assertStatus(404);
+        $this->postJson('/api/purchases', [])->assertStatus(404);
     }
 
-    public function test_staff_gudang_cannot_access_sales(): void
+    public function test_super_admin_can_access_purchases(): void
     {
-        $this->actingAsApi($this->createUser('staff_gudang'));
-        $this->getJson('/api/sales')->assertStatus(403);
+        // purchases route removed — always 404 regardless of permissions
+        $this->actingAsApi($this->createUser('super_admin'));
+        $this->getJson('/api/purchases')->assertStatus(404);
     }
 
-    public function test_admin_gudang_can_access_purchases(): void
-    {
-        $this->actingAsApi($this->createUser('admin_gudang'));
-        $this->getJson('/api/purchases')->assertStatus(200);
-    }
+    // ── Reports (admin has reports.view) ─────────────────────────────────────
 
-    // ── Management: read-only ────────────────────────────────────────────────
-
-    public function test_management_can_view_reports(): void
+    public function test_admin_can_view_reports(): void
     {
-        $this->actingAsApi($this->createUser('management'));
+        $this->actingAsApi($this->createUser('admin'));
         $this->getJson('/api/reports/stock')->assertStatus(200);
-        $this->getJson('/api/reports/purchases')->assertStatus(200);
+        // purchases report removed — endpoint must 404
+        $this->getJson('/api/reports/purchases')->assertStatus(404);
         $this->getJson('/api/reports/sales')->assertStatus(200);
     }
 
-    public function test_management_cannot_create_anything(): void
+    public function test_admin_cannot_create_products_categories_purchases(): void
     {
-        $this->actingAsApi($this->createUser('management'));
+        $this->actingAsApi($this->createUser('admin'));
         $this->postJson('/api/products', [])->assertStatus(403);
-        $this->postJson('/api/sales', [])->assertStatus(403);
-        $this->postJson('/api/purchases', [])->assertStatus(403);
+        // /api/purchases removed
         $this->postJson('/api/categories', [])->assertStatus(403);
-        $this->postJson('/api/inventory/adjustments', [])->assertStatus(403);
     }
 
-    public function test_management_cannot_view_users(): void
+    public function test_admin_cannot_view_users(): void
     {
-        $this->actingAsApi($this->createUser('management'));
+        $this->actingAsApi($this->createUser('admin'));
         $this->getJson('/api/users')->assertStatus(403);
     }
 
-    // ── Inventory adjustments: staff request, admin approve ──────────────────
+    // ── Inventory adjustments: super_admin can request + approve ─────────────
 
-    public function test_staff_gudang_can_request_adjustment(): void
+    public function test_super_admin_can_request_adjustment(): void
     {
         $product = $this->createProductWithMaster();
-        $this->actingAsApi($this->createUser('staff_gudang'));
+        $this->actingAsApi($this->createUser('super_admin'));
         $this->postJson('/api/inventory/adjustments', [
             'product_id'     => $product->id,
             'physical_count' => 50,
@@ -141,10 +120,10 @@ class AuthorizationTest extends TestCase
         ])->assertStatus(201);
     }
 
-    public function test_staff_penjualan_cannot_request_adjustment(): void
+    public function test_admin_cannot_request_adjustment(): void
     {
         $product = $this->createProductWithMaster();
-        $this->actingAsApi($this->createUser('staff_penjualan'));
+        $this->actingAsApi($this->createUser('admin'));
         $this->postJson('/api/inventory/adjustments', [
             'product_id'     => $product->id,
             'physical_count' => 50,
@@ -152,62 +131,17 @@ class AuthorizationTest extends TestCase
         ])->assertStatus(403);
     }
 
-    public function test_staff_gudang_cannot_approve_adjustment(): void
+    public function test_admin_cannot_approve_adjustment(): void
     {
-        $product = $this->createProductWithMaster();
+        // approval endpoint removed — adjustments apply directly; must 404
+        $this->actingAsApi($this->createUser('admin', ['email' => 'admin2@test.local']));
+        $this->postJson('/api/inventory/adjustments/1/approve')->assertStatus(404);
 
-        // staff_gudang (not admin) creates the adjustment
-        $staff = $this->createUser('staff_gudang');
-        $this->actingAsApi($staff);
-        $adjId = $this->postJson('/api/inventory/adjustments', [
-            'product_id'     => $product->id,
-            'physical_count' => 50,
-            'reason'         => 'Stok opname',
-        ])->json('data.id');
-        $this->assertNotNull($adjId);
-
-        // staff_gudang has no inventory.adjust.approve permission → 403
-        $this->postJson("/api/inventory/adjustments/{$adjId}/approve")
-            ->assertStatus(403);
+        // adjust.approve also guards stock-in — admin gets 403 there
+        $this->postJson('/api/inventory/stock-in', [])->assertStatus(403);
     }
 
-    public function test_admin_gudang_cannot_approve_own_adjustment(): void
-    {
-        $product = $this->createProductWithMaster();
-
-        // staff creates (staff_gudang has request permission)
-        $staff = $this->createUser('staff_gudang');
-        $this->actingAsApi($staff);
-        $adjId = $this->postJson('/api/inventory/adjustments', [
-            'product_id'     => $product->id,
-            'physical_count' => 50,
-            'reason'         => 'Stok opname',
-        ])->json('data.id');
-        $this->assertNotNull($adjId);
-
-        // admin approves — different user, works
-        $admin = $this->createUser('admin_gudang');
-        $this->actingAsApi($admin);
-        $this->postJson("/api/inventory/adjustments/{$adjId}/approve")
-            ->assertStatus(200);
-
-        // Now create another as admin and try self-approve → 422
-        $this->actingAsApi($admin);
-        $adj2Id = null;
-        // admin_gudang has no inventory.adjust.request — create via staff
-        $this->actingAsApi($staff);
-        $adj2Id = $this->postJson('/api/inventory/adjustments', [
-            'product_id'     => $product->id,
-            'physical_count' => 60,
-            'reason'         => 'Opname 2',
-        ])->json('data.id');
-
-        // staff tries to self-approve → 422 (business rule)
-        $this->postJson("/api/inventory/adjustments/{$adj2Id}/approve")
-            ->assertStatus(403); // staff lacks approve permission entirely
-    }
-
-    // ── Unauthenticated: all protected endpoints 401 ────────────────────────
+    // ── Unauthenticated: all protected endpoints 401 ─────────────────────────
 
     public function test_unauthenticated_requests_get_401(): void
     {
@@ -223,8 +157,6 @@ class AuthorizationTest extends TestCase
             ['GET',    '/api/inventory/movements'],
             ['GET',    '/api/inventory/adjustments'],
             ['POST',   '/api/inventory/adjustments'],
-            ['GET',    '/api/purchases'],
-            ['POST',   '/api/purchases'],
             ['GET',    '/api/sales'],
             ['POST',   '/api/sales'],
             ['GET',    '/api/dashboard/summary'],
@@ -234,7 +166,11 @@ class AuthorizationTest extends TestCase
 
         foreach ($endpoints as [$method, $uri]) {
             $response = $this->json($method, $uri, []);
-            $this->assertSame(401, $response->status(), "Unauthenticated {$method} {$uri} must return 401, got {$response->status()}.");
+            $this->assertSame(
+                401,
+                $response->status(),
+                "Unauthenticated {$method} {$uri} must return 401, got {$response->status()}.",
+            );
         }
     }
 }

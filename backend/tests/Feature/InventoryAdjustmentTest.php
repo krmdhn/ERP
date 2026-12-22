@@ -10,8 +10,11 @@ use Tests\Concerns\InteractsWithTenantData;
 use Tests\TestCase;
 
 /**
- * Inventory: stock balance, movements, adjustment workflow (request → approve/reject),
- * minimum stock, negative stock prevention, unit conversion.
+ * Inventory: stock balance, movements, adjustment + stock-in workflows.
+ *
+ * Adjustment model changed: super_admin creates and immediately applies
+ * in one request (no separate approve/reject step).
+ * Permission: inventory.adjust.approve
  */
 class InventoryAdjustmentTest extends TestCase
 {
@@ -25,7 +28,7 @@ class InventoryAdjustmentTest extends TestCase
             $product->id, 50.0, 'PO-SEED-0001', 'purchase', 50.0, $product->base_unit_id, 1, $seeder->id,
         );
 
-        $this->actingAsApi($this->createUser('admin_gudang'));
+        $this->actingAsApi($this->createUser('admin', ['email' => 'admin1@test.local']));
         $r = $this->getJson('/api/inventory/stock');
         $r->assertStatus(200);
 
@@ -43,7 +46,7 @@ class InventoryAdjustmentTest extends TestCase
         $inv->increaseStock($product->id, 20.0, 'PO-1', 'purchase', 20.0, $product->base_unit_id, 1, $seeder->id);
         $inv->decreaseStock($product->id, 5.0, 'SO-1', 'sales', 5.0, $product->base_unit_id, 1, $seeder->id);
 
-        $this->actingAsApi($this->createUser('admin_gudang'));
+        $this->actingAsApi($this->createUser('admin', ['email' => 'admin1@test.local']));
         $r = $this->getJson('/api/inventory/movements');
         $r->assertStatus(200);
         $this->assertSame(2, count($r->json('items')));
@@ -56,7 +59,7 @@ class InventoryAdjustmentTest extends TestCase
         $this->assertSame('OUT', $r->json('items.0.movementType'));
     }
 
-    public function test_adjustment_full_workflow(): void
+    public function test_adjustment_creates_and_immediately_applies(): void
     {
         $product = $this->createProductWithMaster();
         $seeder  = $this->createUser('super_admin', ['email' => 'seeder@test.local']);
@@ -64,61 +67,57 @@ class InventoryAdjustmentTest extends TestCase
             $product->id, 80.0, 'PO-SEED-0001', 'purchase', 80.0, $product->base_unit_id, 1, $seeder->id,
         );
 
-        $staff = $this->createUser('staff_gudang');
-        $admin = $this->createUser('admin_gudang');
+        $operator = $this->createUser('super_admin', ['email' => 'operator@test.local']);
+        $this->actingAsApi($operator);
 
-        // 1. Staff requests adjustment (physical 75, system 80 → diff -5)
-        $this->actingAsApi($staff);
         $r = $this->postJson('/api/inventory/adjustments', [
             'product_id'     => $product->id,
             'physical_count' => 75,
             'reason'         => 'Stok opname bulanan',
         ]);
-        $r->assertStatus(201)->assertJsonPath('data.status', 'pending');
-        $adjId = $r->json('data.id');
-        $this->assertNotNull($adjId);
+        $r->assertStatus(201)
+            ->assertJsonPath('data.status', 'approved');
+
         $this->assertEqualsWithDelta(-5.0, (float) $r->json('data.difference'), 0.001);
 
-        $this->assertSame(80.0, (float) StockBalance::where('product_id', $product->id)->value('quantity_base'));
-
-        // 2. Admin approves — stock 75, ADJUSTMENT movement recorded
-        $this->actingAsApi($admin);
-        $r = $this->postJson("/api/inventory/adjustments/{$adjId}/approve");
-        $r->assertStatus(200)->assertJsonPath('data.status', 'approved');
-
+        // Stock must have changed immediately
         $this->assertSame(75.0, (float) StockBalance::where('product_id', $product->id)->value('quantity_base'));
         $this->assertSame(1, StockMovement::where('movement_type', 'ADJUSTMENT')->count());
-
-        // 3. Processed adjustment cannot be re-processed
-        $r = $this->postJson("/api/inventory/adjustments/{$adjId}/approve");
-        $r->assertStatus(422);
     }
 
-    public function test_adjustment_reject_workflow(): void
+    public function test_adjustment_zero_difference_accepted(): void
     {
         $product = $this->createProductWithMaster();
-        $staff = $this->createUser('staff_gudang');
-        $admin = $this->createUser('admin_gudang');
+        $seeder  = $this->createUser('super_admin', ['email' => 'seeder@test.local']);
+        app(InventoryService::class)->increaseStock(
+            $product->id, 50.0, 'PO-SEED-0001', 'purchase', 50.0, $product->base_unit_id, 1, $seeder->id,
+        );
 
-        $this->actingAsApi($staff);
-        $adjId = $this->postJson('/api/inventory/adjustments', [
+        $this->actingAsApi($seeder);
+        $r = $this->postJson('/api/inventory/adjustments', [
             'product_id'     => $product->id,
-            'physical_count' => 10,
-            'reason'         => 'Rusak',
-        ])->json('data.id');
-        $this->assertNotNull($adjId);
+            'physical_count' => 50,
+            'reason'         => 'Konfirmasi stok benar',
+        ]);
+        $r->assertStatus(201);
+        $this->assertEqualsWithDelta(0.0, (float) $r->json('data.difference'), 0.001);
+    }
 
-        $this->actingAsApi($admin);
-        $r = $this->postJson("/api/inventory/adjustments/{$adjId}/reject");
-        $r->assertStatus(200)->assertJsonPath('data.status', 'rejected');
-
-        $this->assertSame(0.0, (float) (StockBalance::where('product_id', $product->id)->value('quantity_base') ?? 0));
+    public function test_admin_cannot_post_adjustment(): void
+    {
+        $product = $this->createProductWithMaster();
+        $this->actingAsApi($this->createUser('admin', ['email' => 'admin1@test.local']));
+        $this->postJson('/api/inventory/adjustments', [
+            'product_id'     => $product->id,
+            'physical_count' => 50,
+            'reason'         => 'Stok opname',
+        ])->assertStatus(403);
     }
 
     public function test_negative_stock_prevented(): void
     {
         $product = $this->createProductWithMaster();
-        $seeder = $this->createUser('super_admin', ['email' => 'seeder@test.local']);
+        $seeder  = $this->createUser('super_admin', ['email' => 'seeder@test.local']);
 
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('tidak mencukupi');
@@ -133,19 +132,71 @@ class InventoryAdjustmentTest extends TestCase
         $product = $this->createProductWithMaster();
         $dus = Unit::create(['name' => 'Dus', 'abbreviation' => 'dus']);
         \App\Models\ProductUnit::create([
-            'product_id' => $product->id,
-            'unit_id'    => $dus->id,
+            'product_id'        => $product->id,
+            'unit_id'           => $dus->id,
             'conversion_factor' => 12,
         ]);
         $seeder = $this->createUser('super_admin', ['email' => 'seeder@test.local']);
 
-        // IN 2 dus = 24 base units
         app(InventoryService::class)->increaseStock(
             $product->id, 24.0, 'PO-CONV-1', 'purchase', 2.0, $dus->id, 12, $seeder->id,
         );
 
         $this->assertSame(24.0, (float) StockBalance::where('product_id', $product->id)->value('quantity_base'));
         $this->assertSame(24.0, (float) StockMovement::first()->quantity_base);
-        $this->assertSame(2.0, (float) StockMovement::first()->quantity);
+        $this->assertSame(2.0,  (float) StockMovement::first()->quantity);
+    }
+
+    // ── Stock-In endpoint ────────────────────────────────────────────────────
+
+    public function test_stock_in_increases_stock_and_returns_reference(): void
+    {
+        $this->seedRolesAndPermissionsOnce();
+        // Ensure pcs unit exists
+        $pcsUnit = \App\Models\Unit::firstOrCreate(['abbreviation' => 'pcs'], ['name' => 'Pieces']);
+        $product = $this->createProductWithMaster();
+
+        // Ensure pcs product_unit exists
+        \App\Models\ProductUnit::firstOrCreate(
+            ['product_id' => $product->id, 'unit_id' => $pcsUnit->id],
+            ['conversion_factor' => 1],
+        );
+
+        $admin = $this->createUser('super_admin', ['email' => 'actor@test.local']);
+        $this->actingAsApi($admin);
+
+        $r = $this->postJson('/api/inventory/stock-in', [
+            'product_id' => $product->id,
+            'unit_id'    => $pcsUnit->id,
+            'quantity'   => 50,
+            'cost_price' => 3000,  // wajib sejak avg_cost feature
+            'notes'      => 'Test masuk',
+            'price_pcs'  => 5000,
+        ]);
+
+        $r->assertStatus(201);
+        $this->assertStringStartsWith('BM-', $r->json('referenceNumber'));
+        $balance = StockBalance::where('product_id', $product->id)->first();
+        $this->assertSame(50.0, (float) $balance->quantity_base);
+        $this->assertEqualsWithDelta(3000.0, (float) $balance->avg_cost, 0.01);
+
+        // Price should be upserted
+        $price = \App\Models\ProductPrice::where('product_id', $product->id)
+            ->where('unit_id', $pcsUnit->id)->where('price_type', 'sale')->first();
+        $this->assertNotNull($price);
+        $this->assertEqualsWithDelta(5000.0, (float) $price->amount, 0.01);
+    }
+
+    public function test_admin_cannot_post_stock_in(): void
+    {
+        $pcsUnit = \App\Models\Unit::firstOrCreate(['abbreviation' => 'pcs'], ['name' => 'Pieces']);
+        $product = $this->createProductWithMaster();
+        $this->actingAsApi($this->createUser('admin', ['email' => 'admin1@test.local']));
+
+        $this->postJson('/api/inventory/stock-in', [
+            'product_id' => $product->id,
+            'unit_id'    => $pcsUnit->id,
+            'quantity'   => 10,
+        ])->assertStatus(403);
     }
 }

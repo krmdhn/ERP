@@ -2,16 +2,27 @@
 
 import { apiRequest } from '@/api'
 import { env } from '@/config'
-import { adjustments, categories, movements, products, stockBalances, units, nextId, nextNumber } from '@/mocks/db'
+import {
+  adjustments,
+  categories,
+  movements,
+  products,
+  stockBalances,
+  units,
+  nextId,
+  nextNumber,
+} from '@/mocks/db'
 import { delay, matches, paginate } from '@/mocks/helpers'
 import type {
   AdjustmentInput,
   ListQuery,
+  MarketTransferInput,
   MovementFilter,
   MovementRow,
   Paginated,
   StockAdjustment,
   StockFilter,
+  StockInInput,
   StockRow,
   User,
 } from '@/types'
@@ -20,12 +31,12 @@ export interface InventoryService {
   stockRows(filter: StockFilter): Promise<Paginated<StockRow>>
   movementRows(filter: MovementFilter): Promise<Paginated<MovementRow>>
   adjustments(query: ListQuery): Promise<Paginated<StockAdjustment>>
-  createAdjustment(input: AdjustmentInput, requestedBy: User): Promise<StockAdjustment>
-  approveAdjustment(id: number, reviewedBy: User): Promise<StockAdjustment>
-  rejectAdjustment(id: number, reviewedBy: User): Promise<StockAdjustment>
+  stockIn(input: StockInInput, actor: User): Promise<{ referenceNumber: string }>
+  createAdjustment(input: AdjustmentInput, actor: User): Promise<StockAdjustment>
+  marketTransfer(input: MarketTransferInput): Promise<{ referenceNumber: string }>
 }
 
-/* ------------------------------------------------------------------ mock */
+// ── Mock ──────────────────────────────────────────────────────────────────────
 
 function unitAbbr(unitId: number): string {
   return units.find((u) => u.id === unitId)?.abbreviation ?? '?'
@@ -86,57 +97,69 @@ class MockInventoryService implements InventoryService {
     return paginate(adjustments.filter((a) => matches(a.reason, query.search)), query)
   }
 
-  async createAdjustment(input: AdjustmentInput, requestedBy: User): Promise<StockAdjustment> {
+  async stockIn(input: StockInInput, actor: User): Promise<{ referenceNumber: string }> {
+    await delay()
+    const unit = units.find((u) => u.id === input.unitId)
+    const FACTOR: Record<string, number> = { pcs: 1, lusin: 12, kodi: 20 }
+    const factor = unit ? (FACTOR[unit.abbreviation] ?? 1) : 1
+    const quantityBase = input.quantity * factor
+
+    stockBalances[input.productId] = (stockBalances[input.productId] ?? 0) + quantityBase
+
+    const today = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+    const ref = `BM-${today}-${String(nextId('stockin')).slice(-3).padStart(3, '0')}`
+
+    movements.unshift({
+      id: nextId('movement'),
+      referenceNumber: ref,
+      productId: input.productId,
+      movementType: 'IN',
+      quantity: input.quantity,
+      unitId: input.unitId,
+      conversionFactor: factor,
+      quantityBase,
+      createdAt: new Date().toISOString(),
+      createdBy: actor.name,
+    })
+
+    return { referenceNumber: ref }
+  }
+
+  async createAdjustment(input: AdjustmentInput, actor: User): Promise<StockAdjustment> {
     await delay()
     const product = products.find((p) => p.id === input.productId)
     if (!product) throw new Error('Produk tidak valid.')
-    if (!input.reason.trim()) throw new Error('Alasan penyesuaian wajib diisi.')
+    if (!input.reason.trim()) throw new Error('Alasan koreksi wajib diisi.')
     if (input.physicalCount < 0) throw new Error('Jumlah fisik tidak boleh negatif.')
     const current = stockBalances[input.productId] ?? 0
     const adj: StockAdjustment = {
       id: nextId('adjustment'), productId: input.productId,
       currentSystemStock: current, physicalCount: input.physicalCount,
       difference: input.physicalCount - current, reason: input.reason.trim(),
-      description: input.description?.trim() || undefined, status: 'pending',
-      requestedBy: requestedBy.name, createdAt: new Date().toISOString(),
+      description: input.description?.trim() || undefined, status: 'approved',
+      requestedBy: actor.name, reviewedBy: actor.name,
+      createdAt: new Date().toISOString(),
     }
+    // Apply immediately
+    stockBalances[input.productId] = input.physicalCount
     adjustments.unshift(adj)
-    return { ...adj }
-  }
-
-  async approveAdjustment(id: number, reviewedBy: User): Promise<StockAdjustment> {
-    await delay()
-    const adj = adjustments.find((a) => a.id === id)
-    if (!adj) throw new Error('Penyesuaian tidak ditemukan.')
-    if (adj.status !== 'pending') throw new Error('Penyesuaian sudah diproses.')
-    if (adj.requestedBy === reviewedBy.name) throw new Error('Anda tidak dapat menyetujui pengajuan sendiri.')
-    adj.status = 'approved'
-    adj.reviewedBy = reviewedBy.name
-    stockBalances[adj.productId] = adj.physicalCount
     movements.unshift({
       id: nextId('movement'),
       referenceNumber: nextNumber('ADJ', movements.filter((m) => m.movementType === 'ADJUSTMENT').length),
-      productId: adj.productId, movementType: 'ADJUSTMENT',
-      quantity: adj.difference, unitId: products.find((p) => p.id === adj.productId)?.baseUnitId ?? 1,
+      productId: input.productId, movementType: 'ADJUSTMENT',
+      quantity: Math.abs(adj.difference), unitId: product.baseUnitId,
       conversionFactor: 1, quantityBase: adj.difference,
-      createdAt: new Date().toISOString(), createdBy: reviewedBy.name,
+      createdAt: new Date().toISOString(), createdBy: actor.name,
     })
     return { ...adj }
   }
 
-  async rejectAdjustment(id: number, reviewedBy: User): Promise<StockAdjustment> {
-    await delay()
-    const adj = adjustments.find((a) => a.id === id)
-    if (!adj) throw new Error('Penyesuaian tidak ditemukan.')
-    if (adj.status !== 'pending') throw new Error('Penyesuaian sudah diproses.')
-    if (adj.requestedBy === reviewedBy.name) throw new Error('Anda tidak dapat memproses pengajuan sendiri.')
-    adj.status = 'rejected'
-    adj.reviewedBy = reviewedBy.name
-    return { ...adj }
+  async marketTransfer(_input: MarketTransferInput): Promise<{ referenceNumber: string }> {
+    throw new Error('Pindah ke Pasar hanya tersedia dengan koneksi backend (tidak di mode demo).')
   }
 }
 
-/* ------------------------------------------------------------------- api */
+// ── Real API ──────────────────────────────────────────────────────────────────
 
 class ApiInventoryService implements InventoryService {
   async stockRows(filter: StockFilter): Promise<Paginated<StockRow>> {
@@ -175,31 +198,49 @@ class ApiInventoryService implements InventoryService {
     return { items: res.items, total: res.total, page: res.page, pageSize: res.pageSize }
   }
 
-  async createAdjustment(input: AdjustmentInput, _requestedBy: User): Promise<StockAdjustment> {
+  async stockIn(input: StockInInput, _actor: User): Promise<{ referenceNumber: string }> {
+    const res = await apiRequest<{ referenceNumber: string }>('/api/inventory/stock-in', {
+      method: 'POST',
+      body: {
+        product_id:  input.productId,
+        unit_id:     input.unitId,
+        quantity:    input.quantity,
+        cost_price:  input.costPrice,
+        supplier_id: input.supplierId,
+        notes:       input.notes,
+        price_pcs:   input.pricePcs,
+        price_lusin: input.priceLusin,
+        price_kodi:  input.priceKodi,
+      },
+    })
+    return { referenceNumber: res.referenceNumber }
+  }
+
+  async createAdjustment(input: AdjustmentInput, _actor: User): Promise<StockAdjustment> {
     const res = await apiRequest<{ data: StockAdjustment }>('/api/inventory/adjustments', {
       method: 'POST',
       body: {
-        product_id: input.productId, physical_count: input.physicalCount,
-        reason: input.reason, description: input.description,
+        product_id:     input.productId,
+        physical_count: input.physicalCount,
+        reason:         input.reason,
+        description:    input.description,
       },
     })
     return res.data
   }
 
-  async approveAdjustment(id: number, _reviewedBy: User): Promise<StockAdjustment> {
-    const res = await apiRequest<{ data: StockAdjustment }>(
-      `/api/inventory/adjustments/${id}/approve`,
-      { method: 'POST' },
-    )
-    return res.data
-  }
-
-  async rejectAdjustment(id: number, _reviewedBy: User): Promise<StockAdjustment> {
-    const res = await apiRequest<{ data: StockAdjustment }>(
-      `/api/inventory/adjustments/${id}/reject`,
-      { method: 'POST' },
-    )
-    return res.data
+  async marketTransfer(input: MarketTransferInput): Promise<{ referenceNumber: string }> {
+    const res = await apiRequest<{ referenceNumber: string }>('/api/inventory/market', {
+      method: 'POST',
+      body: {
+        product_id: input.productId,
+        unit_id:    input.unitId,
+        quantity:   input.quantity,
+        direction:  input.direction,
+        notes:      input.notes,
+      },
+    })
+    return { referenceNumber: res.referenceNumber }
   }
 }
 

@@ -1,10 +1,11 @@
-/** Laporan Stok (PRD 6.11). */
+/** Laporan Stok (PRD 6.11) — kolom modal/nilai persediaan hanya untuk finance.view. */
 
 import { useState } from 'react'
 import { DataTable, PageHeader } from '@/components/shared'
 import type { DataTableColumn } from '@/components/shared'
 import { Badge } from '@/components/ui'
-import { formatNumberId } from '@/lib'
+import { formatNumberId, formatRupiah } from '@/lib'
+import { useAuth } from '@/features'
 import { useStockReport } from '@/hooks/useReports'
 import { ReportToolbar } from './ReportToolbar'
 import type { ReportFilter, StockRow } from '@/types'
@@ -12,6 +13,10 @@ import type { ReportFilter, StockRow } from '@/types'
 export function StockReportPage() {
   const [filter, setFilter] = useState<ReportFilter>({})
   const query = useStockReport(filter)
+  const { hasPermission } = useAuth()
+  const canFinance = hasPermission('finance.view')
+
+  const rows = query.data?.rows
 
   const columns: Array<DataTableColumn<StockRow>> = [
     { key: 'sku', header: 'SKU', render: (r) => <span className="font-mono text-xs">{r.sku}</span> },
@@ -28,6 +33,23 @@ export function StockReportPage() {
         </Badge>
       ),
     },
+    ...(canFinance
+      ? ([
+          {
+            key: 'avgCost',
+            header: 'Modal/pcs',
+            align: 'right' as const,
+            render: (r: StockRow) => (r.avgCost !== undefined ? formatRupiah(r.avgCost) : '—'),
+          },
+          {
+            key: 'inventoryValue',
+            header: 'Nilai Persediaan',
+            align: 'right' as const,
+            render: (r: StockRow) =>
+              r.inventoryValue !== undefined ? formatRupiah(r.inventoryValue) : '—',
+          },
+        ] satisfies Array<DataTableColumn<StockRow>>)
+      : []),
   ]
 
   return (
@@ -41,7 +63,7 @@ export function StockReportPage() {
       <div className="rounded-lg border border-neutral-200 bg-white">
         <DataTable
           columns={columns}
-          rows={query.data}
+          rows={rows}
           getRowKey={(r) => r.productId}
           loading={query.isPending}
           error={query.isError ? query.error : undefined}
@@ -49,6 +71,11 @@ export function StockReportPage() {
           emptyTitle="Tidak ada data untuk filter ini"
         />
       </div>
+      {canFinance && query.data && query.data.rows.length > 0 ? (
+        <p className="mt-3 text-right text-sm font-semibold text-neutral-900">
+          Total Nilai Persediaan: {formatRupiah(query.data.totalInventoryValue ?? 0)}
+        </p>
+      ) : null}
     </div>
   )
 }

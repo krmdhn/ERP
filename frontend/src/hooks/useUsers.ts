@@ -1,8 +1,9 @@
-/** User management hooks (mock, API PENDING). */
+/** User management hooks. */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getUserService } from '@/services'
-import type { ListQuery, Role } from '@/types'
+import type { CreateUserInput, ChangePasswordInput } from '@/services/userService'
+import type { ListQuery } from '@/types'
 
 export function useUsers(query: ListQuery = {}) {
   return useQuery({
@@ -11,22 +12,34 @@ export function useUsers(query: ListQuery = {}) {
   })
 }
 
-export function useUpdateUser() {
+export function useCreateUser() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({
-      id,
-      role,
-      status,
-    }: {
-      id: number
-      role?: Role
-      status?: 'active' | 'inactive'
-    }) => {
-      const svc = getUserService()
-      if (role) return svc.updateRole(id, role)
-      return svc.updateStatus(id, status as 'active' | 'inactive')
-    },
+    mutationFn: (input: CreateUserInput) => getUserService().create(input),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['users'] }),
+  })
+}
+
+export function useResetPassword() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, password }: { id: number; password: string }) =>
+      getUserService().resetPassword(id, password),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['users'] }),
+  })
+}
+
+export function useUpdateUserStatus() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, status }: { id: number; status: 'active' | 'inactive' }) =>
+      getUserService().updateStatus(id, status),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['users'] }),
+  })
+}
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (input: ChangePasswordInput) => getUserService().changePassword(input),
   })
 }

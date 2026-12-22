@@ -48,7 +48,7 @@ class SalesFlowTest extends TestCase
     public function test_sales_draft_creation(): void
     {
         [$product, $customer] = $this->seedStock(100);
-        $this->actingAsApi($this->createUser('staff_penjualan'));
+        $this->actingAsApi($this->createUser('admin'));
 
         $r = $this->postJson('/api/sales', $this->salesPayload($product, $customer, 5));
         $r->assertStatus(201)
@@ -61,7 +61,7 @@ class SalesFlowTest extends TestCase
     public function test_sales_post_decreases_stock_and_creates_invoice(): void
     {
         [$product, $customer] = $this->seedStock(100);
-        $this->actingAsApi($this->createUser('staff_penjualan'));
+        $this->actingAsApi($this->createUser('admin'));
 
         $soId = $this->postJson('/api/sales', $this->salesPayload($product, $customer, 5))
             ->json('data.id');
@@ -80,7 +80,7 @@ class SalesFlowTest extends TestCase
     public function test_overselling_prevented(): void
     {
         [$product, $customer] = $this->seedStock(10);
-        $this->actingAsApi($this->createUser('staff_penjualan'));
+        $this->actingAsApi($this->createUser('admin'));
 
         $soId = $this->postJson('/api/sales', $this->salesPayload($product, $customer, 50))
             ->json('data.id');
@@ -96,7 +96,7 @@ class SalesFlowTest extends TestCase
     public function test_sequential_sales_numbers_and_invoices(): void
     {
         [$product, $customer] = $this->seedStock(100);
-        $this->actingAsApi($this->createUser('staff_penjualan'));
+        $this->actingAsApi($this->createUser('admin'));
         $year = now()->year;
 
         $a = $this->postJson('/api/sales', $this->salesPayload($product, $customer, 1, ['post' => true]))
@@ -115,7 +115,7 @@ class SalesFlowTest extends TestCase
     public function test_sales_cancel_draft_only(): void
     {
         [$product, $customer] = $this->seedStock(100);
-        $this->actingAsApi($this->createUser('staff_penjualan'));
+        $this->actingAsApi($this->createUser('admin'));
 
         $soId = $this->postJson('/api/sales', $this->salesPayload($product, $customer, 5))
             ->json('data.id');
@@ -133,7 +133,7 @@ class SalesFlowTest extends TestCase
     public function test_invoice_endpoint_requires_completed_status(): void
     {
         [$product, $customer] = $this->seedStock(100);
-        $this->actingAsApi($this->createUser('staff_penjualan'));
+        $this->actingAsApi($this->createUser('admin'));
 
         $soId = $this->postJson('/api/sales', $this->salesPayload($product, $customer, 5))
             ->json('data.id');
@@ -152,8 +152,8 @@ class SalesFlowTest extends TestCase
 
     public function test_sales_validates_required_fields(): void
     {
-        $this->actingAsApi($this->createUser('staff_penjualan'));
+        $this->actingAsApi($this->createUser('admin'));
         $this->postJson('/api/sales', [])->assertStatus(422)
-            ->assertJsonValidationErrors(['customer_id', 'date', 'items']);
+            ->assertJsonValidationErrors(['date', 'items']);
     }
 }

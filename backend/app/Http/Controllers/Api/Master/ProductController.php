@@ -30,14 +30,31 @@ class ProductController extends Controller
         return response()->json(['items'=>$items,'total'=>$data->total(),'page'=>$data->currentPage(),'pageSize'=>$data->perPage()]);
     }
 
-    public function show(Product $product): JsonResponse
+    public function show(Request $request, Product $product): JsonResponse
     {
         $product->load(['category','baseUnit','productUnits.unit','productPrices.unit','stockBalance']);
-        return response()->json(['data'=>[
-            'product'=>['id'=>$product->id,'sku'=>$product->sku,'name'=>$product->name,'categoryId'=>$product->category_id,'baseUnitId'=>$product->base_unit_id,'minimumStock'=>$product->minimum_stock,'description'=>$product->description,'status'=>$product->status],
-            'units'=>$product->productUnits->map(fn($u)=>['id'=>$u->id,'productId'=>$u->product_id,'unitId'=>$u->unit_id,'conversionFactor'=>(float)$u->conversion_factor]),
-            'prices'=>$product->productPrices->map(fn($p)=>['id'=>$p->id,'productId'=>$p->product_id,'unitId'=>$p->unit_id,'priceType'=>$p->price_type,'amount'=>(float)$p->amount,'effectiveDate'=>$p->effective_date?->toDateString()]),
-            'stock'=>(float)($product->stockBalance?->quantity_base??0),
+        $canFinance = $request->user()->can('finance.view');
+
+        $productData = [
+            'id'           => $product->id,
+            'sku'          => $product->sku,
+            'name'         => $product->name,
+            'categoryId'   => $product->category_id,
+            'baseUnitId'   => $product->base_unit_id,
+            'minimumStock' => $product->minimum_stock,
+            'description'  => $product->description,
+            'status'       => $product->status,
+        ];
+
+        if ($canFinance) {
+            $productData['costPrice'] = $product->cost_price ? (float) $product->cost_price : null;
+        }
+
+        return response()->json(['data' => [
+            'product' => $productData,
+            'units'   => $product->productUnits->map(fn($u) => ['id'=>$u->id,'productId'=>$u->product_id,'unitId'=>$u->unit_id,'conversionFactor'=>(float)$u->conversion_factor]),
+            'prices'  => $product->productPrices->map(fn($p) => ['id'=>$p->id,'productId'=>$p->product_id,'unitId'=>$p->unit_id,'priceType'=>$p->price_type,'amount'=>(float)$p->amount,'effectiveDate'=>$p->effective_date?->toDateString()]),
+            'stock'   => (float)($product->stockBalance?->quantity_base ?? 0),
         ]]);
     }
 
@@ -48,6 +65,9 @@ class ProductController extends Controller
             $p = Product::create(['sku'=>$v['sku'],'name'=>$v['name'],'category_id'=>$v['category_id'],'base_unit_id'=>$v['base_unit_id'],'minimum_stock'=>$v['minimum_stock'],'description'=>$v['description']??null,'status'=>$v['status']]);
             StockBalance::create(['product_id'=>$p->id,'quantity_base'=>0]);
             $this->syncUnitsAndPrices($p,$v);
+            if (array_key_exists('cost_price', $v) && $v['cost_price'] !== null) {
+                $p->update(['cost_price' => $v['cost_price']]);
+            }
             return $p;
         });
         return response()->json(['data'=>$product],201);
@@ -59,6 +79,9 @@ class ProductController extends Controller
         DB::transaction(function() use ($product,$v){
             $product->update(['sku'=>$v['sku'],'name'=>$v['name'],'category_id'=>$v['category_id'],'base_unit_id'=>$v['base_unit_id'],'minimum_stock'=>$v['minimum_stock'],'description'=>$v['description']??null,'status'=>$v['status']]);
             $this->syncUnitsAndPrices($product,$v);
+            if (array_key_exists('cost_price', $v) && $v['cost_price'] !== null) {
+                $product->update(['cost_price' => $v['cost_price']]);
+            }
         });
         return response()->json(['data'=>$product->fresh()]);
     }
@@ -80,6 +103,7 @@ class ProductController extends Controller
             'minimum_stock'=>['required','integer','min:0'],
             'description'=>['nullable','string'],
             'status'=>['required','in:active,inactive'],
+            'cost_price'=>['nullable','numeric','min:0'],
             'units'=>['required','array','min:1'],
             'units.*.unit_id'=>['required','exists:units,id'],
             'units.*.conversion_factor'=>['required','numeric','min:0.0001'],
@@ -102,7 +126,7 @@ class ProductController extends Controller
         }
         $product->productPrices()->delete();
         foreach ($v['prices']??[] as $p) {
-            ProductPrice::create(['product_id'=>$product->id,'unit_id'=>$p['unit_id'],'price_type'=>$p['price_type'],'amount'=>$p['amount'],'effective_date'=>now()->toDateString()]);
+            ProductPrice::create(['product_id'=>$product->id,'unit_id'=>$p['unit_id'],'price_type'=>$p['price_type'],'amount'=>$p['amount'],'effective_date'=>'2000-01-01']);
         }
     }
 }

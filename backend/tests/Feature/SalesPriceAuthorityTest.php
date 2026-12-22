@@ -36,7 +36,7 @@ class SalesPriceAuthorityTest extends TestCase
         $admin    = $this->createUser('super_admin', ['email' => 'seed@test.local']);
         $this->addStock($product->id, 100, $admin->id);
 
-        $this->actingAsApi($this->createUser('staff_penjualan'));
+        $this->actingAsApi($this->createUser('admin'));
 
         // Send request WITHOUT selling_price — backend must resolve from master
         $r = $this->postJson('/api/sales', [
@@ -65,7 +65,7 @@ class SalesPriceAuthorityTest extends TestCase
         $admin    = $this->createUser('super_admin', ['email' => 'seed@test.local']);
         $this->addStock($product->id, 100, $admin->id);
 
-        $this->actingAsApi($this->createUser('staff_penjualan'));
+        $this->actingAsApi($this->createUser('admin'));
 
         // Attempt to inject a fraudulent selling_price — backend must ignore it
         $r = $this->postJson('/api/sales', [
@@ -95,7 +95,7 @@ class SalesPriceAuthorityTest extends TestCase
         // Remove all sale prices for this product
         ProductPrice::where('product_id', $product->id)->where('price_type', 'sale')->delete();
 
-        $this->actingAsApi($this->createUser('staff_penjualan'));
+        $this->actingAsApi($this->createUser('admin'));
 
         $r = $this->postJson('/api/sales', [
             'customer_id' => $customer->id,
@@ -137,7 +137,7 @@ class SalesPriceAuthorityTest extends TestCase
             'effective_date' => now()->addDays(10)->toDateString(),
         ]);
 
-        $this->actingAsApi($this->createUser('staff_penjualan'));
+        $this->actingAsApi($this->createUser('admin'));
         $r = $this->postJson('/api/sales', [
             'customer_id' => $customer->id,
             'date'        => now()->toDateString(),
@@ -160,7 +160,7 @@ class SalesPriceAuthorityTest extends TestCase
         $admin    = $this->createUser('super_admin', ['email' => 'seed@test.local']);
         $this->addStock($product->id, 100, $admin->id);
 
-        $this->actingAsApi($this->createUser('staff_penjualan'));
+        $this->actingAsApi($this->createUser('admin'));
 
         // Create SO at price 3500
         $soId = $this->postJson('/api/sales', [
@@ -197,7 +197,7 @@ class SalesPriceAuthorityTest extends TestCase
             ->where('price_type', 'sale')
             ->update(['amount' => '0.10']);
 
-        $this->actingAsApi($this->createUser('staff_penjualan'));
+        $this->actingAsApi($this->createUser('admin'));
         $r = $this->postJson('/api/sales', [
             'customer_id' => $customer->id,
             'date'        => now()->toDateString(),
@@ -233,7 +233,7 @@ class SalesPriceAuthorityTest extends TestCase
             'effective_date' => now()->toDateString(),
         ]);
 
-        $this->actingAsApi($this->createUser('staff_penjualan'));
+        $this->actingAsApi($this->createUser('admin'));
         $r = $this->postJson('/api/sales', [
             'customer_id' => $customer->id,
             'date'        => now()->toDateString(),

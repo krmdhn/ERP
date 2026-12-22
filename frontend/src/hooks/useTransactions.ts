@@ -13,6 +13,9 @@ import type {
 } from '@/types'
 
 const TX_KEY = ['transactions'] as const
+// Stok dan lonceng stok-menipis harus ikut segar setelah transaksi.
+const INVENTORY_KEY = ['inventory'] as const
+const DASHBOARD_KEY = ['dashboard'] as const
 
 export function usePurchases(query: ListQuery = {}, status?: PurchaseStatus) {
   return useQuery({
@@ -81,7 +84,11 @@ export function useCreateSale() {
   return useMutation({
     mutationFn: (input: SalesInput) =>
       getSalesService().create(input, session?.user as unknown as User),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: TX_KEY }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: TX_KEY })
+      void qc.invalidateQueries({ queryKey: INVENTORY_KEY })
+      void qc.invalidateQueries({ queryKey: DASHBOARD_KEY })
+    },
   })
 }
 
@@ -101,6 +108,10 @@ export function useSalesAction() {
       if (action === 'post') return svc.post(id, user)
       return svc.cancel(id, user)
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: TX_KEY }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: TX_KEY })
+      void qc.invalidateQueries({ queryKey: INVENTORY_KEY })
+      void qc.invalidateQueries({ queryKey: DASHBOARD_KEY })
+    },
   })
 }

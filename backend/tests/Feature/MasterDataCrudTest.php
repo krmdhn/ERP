@@ -20,7 +20,7 @@ class MasterDataCrudTest extends TestCase
 
     public function test_category_crud_and_search(): void
     {
-        $this->actingAsApi($this->createUser('admin_gudang'));
+        $this->actingAsApi($this->createUser('super_admin'));
 
         // Create
         $r = $this->postJson('/api/categories', ['name' => 'Minuman', 'description' => 'Air mineral']);
@@ -65,7 +65,7 @@ class MasterDataCrudTest extends TestCase
 
     public function test_unit_crud_and_search(): void
     {
-        $this->actingAsApi($this->createUser('admin_gudang'));
+        $this->actingAsApi($this->createUser('super_admin'));
 
         $r = $this->postJson('/api/units', ['name' => 'Pieces', 'abbreviation' => 'pcs']);
         $r->assertStatus(201);
@@ -91,7 +91,7 @@ class MasterDataCrudTest extends TestCase
 
     public function test_supplier_crud_and_search(): void
     {
-        $this->actingAsApi($this->createUser('admin_gudang'));
+        $this->actingAsApi($this->createUser('super_admin'));
 
         $r = $this->postJson('/api/suppliers', [
             'name' => 'PT Sumber Rejeki', 'contact_person' => 'Andi Wijaya',
@@ -168,7 +168,7 @@ class MasterDataCrudTest extends TestCase
     public function test_product_search_by_name_and_sku(): void
     {
         $product = $this->createProductWithMaster();
-        $this->actingAsApi($this->createUser('admin_gudang'));
+        $this->actingAsApi($this->createUser('super_admin'));
 
         // Search by name (case-insensitive)
         $r = $this->getJson('/api/products?search=air mineral');
@@ -190,7 +190,7 @@ class MasterDataCrudTest extends TestCase
     public function test_product_status_toggle(): void
     {
         $product = $this->createProductWithMaster();
-        $this->actingAsApi($this->createUser('admin_gudang'));
+        $this->actingAsApi($this->createUser('super_admin'));
 
         $this->patchJson("/api/products/{$product->id}/status", ['status' => 'inactive'])
             ->assertStatus(200)->assertJsonPath('data.status', 'inactive');
@@ -205,7 +205,7 @@ class MasterDataCrudTest extends TestCase
     public function test_product_requires_base_unit_conversion_factor_one(): void
     {
         $this->createProductWithMaster(); // seeds category + unit
-        $this->actingAsApi($this->createUser('admin_gudang'));
+        $this->actingAsApi($this->createUser('super_admin'));
 
         $categoryId = \App\Models\Category::first()->id;
         $unitId     = \App\Models\Unit::first()->id;

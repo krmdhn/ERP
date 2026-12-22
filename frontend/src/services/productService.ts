@@ -193,8 +193,16 @@ class ApiProductService implements ProductService {
   }
 
   async get(id: number): Promise<ProductDetail> {
-    const res = await apiRequest<{ data: ProductDetail }>(`/api/products/${id}`)
-    return res.data
+    const res = await apiRequest<{ data: { product: Product & { costPrice?: number }; units: ProductDetail['units']; prices: ProductDetail['prices']; stock: number } }>(`/api/products/${id}`)
+    return {
+      product: {
+        ...res.data.product,
+        costPrice: res.data.product.costPrice,
+      },
+      units: res.data.units,
+      prices: res.data.prices,
+      stock: res.data.stock,
+    }
   }
 
   async create(input: ProductInput): Promise<Product> {
@@ -227,6 +235,7 @@ class ApiProductService implements ProductService {
       category_id: input.categoryId, base_unit_id: input.baseUnitId,
       minimum_stock: input.minimumStock, description: input.description,
       status: input.status,
+      ...(input.costPrice !== undefined ? { cost_price: input.costPrice } : {}),
       units: input.units.map((u) => ({ unit_id: u.unitId, conversion_factor: u.conversionFactor })),
       prices: input.prices.map((p) => ({ unit_id: p.unitId, price_type: p.priceType, amount: p.amount })),
     }

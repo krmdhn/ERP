@@ -1,7 +1,7 @@
 /** Detail Penjualan + aksi post/batal + preview & cetak faktur. */
 
-import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/components/shared'
 import { Badge, Button, ConfirmDialog, LoadingIndicator, Modal } from '@/components/ui'
 import { formatDateId, formatNumberId, formatRupiah } from '@/lib'
@@ -19,6 +19,7 @@ const STATUS_VARIANT: Record<SalesStatus, 'success' | 'neutral' | 'destructive'>
 
 export function SalesDetailPage() {
   const { id } = useParams<{ id: string }>()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { hasPermission } = useAuth()
   const query = useSale(id ? Number(id) : null)
   const invoiceQuery = useInvoice(query.data?.status === 'COMPLETED' && id ? Number(id) : null)
@@ -26,6 +27,28 @@ export function SalesDetailPage() {
   const [confirm, setConfirm] = useState<'post' | 'cancel' | null>(null)
   const [invoiceOpen, setInvoiceOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const autoPrint = searchParams.get('print') === '1'
+  const printedRef = useRef(false)
+
+  // ?print=1 → buka modal faktur otomatis
+  useEffect(() => {
+    if (autoPrint && query.data?.status === 'COMPLETED') {
+      setInvoiceOpen(true)
+    }
+  }, [autoPrint, query.data?.status])
+
+  // Faktur siap → trigger window.print() sekali, lalu bersihkan param
+  useEffect(() => {
+    if (autoPrint && invoiceOpen && invoiceQuery.data && !printedRef.current) {
+      printedRef.current = true
+      const t = window.setTimeout(() => {
+        window.print()
+        setSearchParams({}, { replace: true })
+      }, 150)
+      return () => window.clearTimeout(t)
+    }
+  }, [autoPrint, invoiceOpen, invoiceQuery.data, setSearchParams])
 
   const canManage = hasPermission('sales.manage')
   const canInvoice = hasPermission('sales.invoice')

@@ -104,7 +104,7 @@ class MockSalesService implements SalesService {
 
     const so: SalesOrder = {
       id: nextId('sales'), salesNumber: nextNumber('SO', sales.length),
-      customerId: input.customerId, date: input.date,
+      customerId: input.customerId ?? 0, date: input.date,
       status: input.post ? 'COMPLETED' : 'DRAFT',
       items, totalAmount: items.reduce((sum, i) => sum + i.subtotal, 0),
       createdBy: createdBy.name,
@@ -183,13 +183,15 @@ class ApiSalesService implements SalesService {
     const res = await apiRequest<{ data: SalesOrder }>('/api/sales', {
       method: 'POST',
       body: {
-        customer_id: input.customerId, date: input.date,
-        notes: input.notes, post: input.post,
-      items: input.items.map((i) => ({
+        ...(input.customerId ? { customer_id: input.customerId } : {}),
+        customer_name: input.customerName || undefined,
+        date:    input.date,
+        notes:   input.notes,
+        post:    input.post,
+        items: input.items.map((i) => ({
           product_id: i.productId,
           unit_id:    i.unitId,
           quantity:   i.quantity,
-          // selling_price NOT sent — backend resolves from product_prices
         })),
       },
     })

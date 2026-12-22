@@ -1,46 +1,69 @@
-/** Report hooks. Export Excel via backend (API PENDING). */
+/** Report hooks. */
 
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { getReportService } from '@/services'
 import type { ReportFilter } from '@/types'
+import type {
+  ProfitReportResult,
+  ReportName,
+  SalesReportResult,
+  StockReportResult,
+} from '@/services/reportService'
 
 export function useStockReport(filter: ReportFilter) {
   return useQuery({
     queryKey: ['reports', 'stock', filter],
-    queryFn: () => getReportService().stockReport(filter),
+    queryFn: (): Promise<StockReportResult> => getReportService().stockReport(filter),
   })
 }
 
-export function usePurchaseReport(filter: ReportFilter) {
+export function useMovementsReport(filter: ReportFilter) {
   return useQuery({
-    queryKey: ['reports', 'purchases', filter],
-    queryFn: () => getReportService().purchaseReport(filter),
+    queryKey: ['reports', 'movements', filter],
+    queryFn: () => getReportService().movementsReport(filter),
   })
 }
 
 export function useSalesReport(filter: ReportFilter) {
   return useQuery({
     queryKey: ['reports', 'sales', filter],
-    queryFn: () => getReportService().salesReport(filter),
+    queryFn: (): Promise<SalesReportResult> => getReportService().salesReport(filter),
   })
 }
 
-export function useValuationReport() {
+export function useProfitReport(filter: ReportFilter) {
   return useQuery({
-    queryKey: ['reports', 'valuation'],
-    queryFn: () => getReportService().valuationReport(),
-    retry: false,
+    queryKey: ['reports', 'profit', filter],
+    queryFn: (): Promise<ProfitReportResult> => getReportService().profitReport(filter),
   })
 }
 
+/**
+ * Unduh file export dan langsung trigger browser download.
+ * Tidak menyimpan blob di state — buat <a> sementara lalu buang.
+ */
 export function useExportReport() {
   return useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       report,
+      format,
       filter,
     }: {
-      report: 'stock' | 'purchases' | 'sales'
+      report: ReportName
+      format: 'xlsx' | 'csv'
       filter: ReportFilter
-    }) => getReportService().exportExcel(report, filter),
+    }) => {
+      const blob = await getReportService().exportFile(report, format, filter)
+      const ext  = format === 'csv' ? 'csv' : 'xlsx'
+      const name = `laporan-${report}-${new Date().toISOString().slice(0, 10)}.${ext}`
+      const url  = URL.createObjectURL(blob)
+      const a    = document.createElement('a')
+      a.href     = url
+      a.download = name
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    },
   })
 }

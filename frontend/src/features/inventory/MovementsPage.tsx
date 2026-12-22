@@ -11,13 +11,18 @@ import { useMovementRows } from '@/hooks/useInventory'
 import type { MovementRow, MovementType } from '@/types'
 
 const TYPE_LABELS: Record<MovementType, string> = {
-  IN: 'Masuk',
-  OUT: 'Keluar',
+  IN:         'Masuk',
+  OUT:        'Keluar',
   ADJUSTMENT: 'Penyesuaian',
-  RETURN: 'Retur',
+  RETURN:     'Kembali dari Pasar',
 }
 
-export function MovementsPage() {
+function movementLabel(r: MovementRow): string {
+  if (r.movementLabel) return r.movementLabel
+  return TYPE_LABELS[r.movementType] ?? r.movementType
+}
+
+export function MovementsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [params, setParams] = useSearchParams()
   const productId = params.get('productId') ? Number(params.get('productId')) : ''
   const [search, setSearch] = useState('')
@@ -46,11 +51,21 @@ export function MovementsPage() {
       {
         key: 'type',
         header: 'Jenis',
-        render: (r) => (
-          <Badge variant={r.movementType === 'IN' ? 'success' : r.movementType === 'OUT' ? 'destructive' : 'warning'}>
-            {TYPE_LABELS[r.movementType]}
-          </Badge>
-        ),
+        render: (r) => {
+          const isMarket = r.referenceNumber?.startsWith('PSR-')
+          const variant =
+            isMarket && r.movementType === 'OUT'    ? 'info'        :
+            isMarket && r.movementType === 'RETURN' ? 'warning'     :
+            r.movementType === 'IN'                 ? 'success'     :
+            r.movementType === 'OUT'                ? 'destructive' :
+            r.movementType === 'RETURN'             ? 'success'     :
+                                                      'neutral'
+          return (
+            <Badge variant={variant}>
+              {movementLabel(r)}
+            </Badge>
+          )
+        },
       },
       { key: 'qty', header: 'Jumlah', align: 'right', render: (r) => `${formatNumberId(r.quantity)} ${r.unit}` },
       { key: 'base', header: 'Setara Dasar', align: 'right', render: (r) => formatNumberId(r.quantityBase), hideOnMobile: true },
@@ -62,10 +77,12 @@ export function MovementsPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Kartu Stok"
-        description="Riwayat mutasi barang masuk, keluar, dan penyesuaian (data dari backend)."
-      />
+      {embedded ? null : (
+        <PageHeader
+          title="Kartu Stok"
+          description="Riwayat mutasi barang masuk, keluar, dan penyesuaian (data dari backend)."
+        />
+      )}
 
       <div className="mb-3 flex flex-wrap gap-3">
         <div className="w-56">
@@ -96,6 +113,7 @@ export function MovementsPage() {
               { value: 'IN', label: 'Masuk' },
               { value: 'OUT', label: 'Keluar' },
               { value: 'ADJUSTMENT', label: 'Penyesuaian' },
+              { value: 'RETURN', label: 'Kembali dari Pasar' },
             ]}
           />
         </div>

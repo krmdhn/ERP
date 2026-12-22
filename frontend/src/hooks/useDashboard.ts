@@ -1,5 +1,6 @@
 /**
- * Dashboard data hooks (React Query server state, PRD section 3).
+ * Dashboard data hooks (React Query server state).
+ * Low-stock hook dipakai Topbar (lonceng) — refetch tiap 60 detik.
  */
 
 import { useQuery } from '@tanstack/react-query'
@@ -24,5 +25,6 @@ export function useDashboardLowStock() {
   return useQuery({
     queryKey: ['dashboard', 'low-stock'],
     queryFn: () => getDashboardService().getLowStockProducts(),
+    refetchInterval: 60_000,
   })
 }

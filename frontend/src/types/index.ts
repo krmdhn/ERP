@@ -10,21 +10,15 @@
  * Auth / Users / Roles
  * ------------------------------------------------------------------------- */
 
-/** Application roles (PRD section 4). */
-export type Role =
-  | 'super_admin'
-  | 'admin_gudang'
-  | 'staff_gudang'
-  | 'staff_penjualan'
-  | 'management'
+/** Application roles. */
+export type Role = 'super_admin' | 'admin'
 
 export type UserStatus = 'active' | 'inactive'
 
-/** Permission identifiers. Derived from PRD section 4 access matrices. */
+/** Permission identifiers. Must match backend RolesAndPermissionsSeeder. */
 export type Permission =
   | 'dashboard.view'
   | 'users.manage'
-  | 'roles.manage'
   | 'products.manage'
   | 'products.view'
   | 'categories.view'
@@ -45,6 +39,7 @@ export type Permission =
   | 'sales.invoice'
   | 'reports.view'
   | 'integrations.manage'
+  | 'finance.view'
 
 export interface User {
   id: number
@@ -109,6 +104,7 @@ export interface Product {
   minimumStock: number
   description?: string
   status: ProductStatus
+  costPrice?: number  // hanya ada jika finance.view
 }
 
 export interface ProductUnit {
@@ -276,6 +272,10 @@ export interface StockRow {
   baseUnit: string
   minimumStock: number
   status: 'normal' | 'low'
+  /** Harga modal rata-rata per satuan dasar — hanya jika finance.view. */
+  avgCost?: number
+  /** Nilai persediaan = availableStock * avgCost — hanya jika finance.view. */
+  inventoryValue?: number
 }
 
 export interface MovementRow {
@@ -283,12 +283,22 @@ export interface MovementRow {
   referenceNumber: string
   productName: string
   movementType: MovementType
+  /** movementLabel dari backend, atau fallback dari movementType. */
+  movementLabel?: string
   quantity: number
   unit: string
   quantityBase: number
   createdAt: string
   createdBy: string
   description: string
+}
+
+export interface MarketTransferInput {
+  productId: number
+  unitId: number
+  quantity: number
+  direction: 'out' | 'return'
+  notes?: string
 }
 
 export interface PurchaseListRow {
@@ -363,6 +373,7 @@ export interface ProductInput {
   status: ProductStatus
   units: ProductUnitInput[]
   prices: ProductPriceInput[]
+  costPrice?: number
 }
 
 export interface ProductListRow {
@@ -407,6 +418,20 @@ export interface AdjustmentInput {
   description?: string
 }
 
+export interface StockInInput {
+  productId: number
+  unitId: number
+  quantity: number
+  /** Harga beli per satuan yang dipilih (unitId) — opsional, jika diisi update products.cost_price. */
+  costPrice?: number
+  /** Supplier opsional untuk barang masuk ini. */
+  supplierId?: number
+  notes?: string
+  pricePcs?: number
+  priceLusin?: number
+  priceKodi?: number
+}
+
 export interface PurchaseItemInput {
   productId: number
   unitId: number
@@ -431,7 +456,8 @@ export interface SalesItemInput {
 }
 
 export interface SalesInput {
-  customerId: number
+  customerId?: number
+  customerName?: string
   date: string
   notes?: string
   items: SalesItemInput[]
@@ -459,6 +485,7 @@ export interface ReportFilter {
   categoryId?: number
   supplierId?: number
   customerId?: number
+  customerName?: string
   productId?: number
 }
 
@@ -482,6 +509,12 @@ export interface SalesReportRow {
   unit: string
   sellingPrice: number
   subtotal: number
+  /** Snapshot harga modal per satuan dasar — hanya jika finance.view & unit_cost > 0. */
+  unitCost?: number
+  /** Harga pokok penjualan item ini — hanya jika finance.view & unit_cost > 0. */
+  cogs?: number
+  /** Laba item ini = subtotal - cogs — hanya jika finance.view & unit_cost > 0. */
+  profit?: number
 }
 
 export interface InvoiceDetail {
@@ -491,6 +524,9 @@ export interface InvoiceDetail {
   issuedAt: string
   customerName: string
   customerAddress?: string
+  companyName?: string
+  companyAddress?: string
+  companyPhone?: string
   items: Array<{ productName: string; quantity: number; unit: string; unitPrice: number; subtotal: number }>
   totalAmount: number
 }

@@ -10,6 +10,7 @@ class DatabaseSeeder extends Seeder
             RolesAndPermissionsSeeder::class,
             AdminUserSeeder::class,
             CompanySettingsSeeder::class,
+            CoreDataSeeder::class,
         ]);
     }
 }

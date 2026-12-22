@@ -23,10 +23,6 @@ export { getInvoiceService } from './invoiceService'
 export type { InvoiceService } from './invoiceService'
 export { getReportService } from './reportService'
 export type { ReportService } from './reportService'
+export type { ReportName } from './reportService'
 export { getUserService } from './userService'
 export type { UserService } from './userService'
-export {
-  getIntegrationService,
-  IntegrationNotConfiguredError,
-} from './integrationService'
-export type { IntegrationService, IntegrationStatus, SyncHistoryEntry } from './integrationService'

@@ -108,7 +108,7 @@ class DashboardReportTest extends TestCase
     public function test_stock_report_includes_low_flag(): void
     {
         $product = $this->createProductWithMaster(['minimum_stock' => 50]);
-        $this->actingAsApi($this->createUser('management'));
+        $this->actingAsApi($this->createUser('admin'));
 
         $r = $this->getJson('/api/reports/stock');
         $r->assertStatus(200);
@@ -116,32 +116,33 @@ class DashboardReportTest extends TestCase
         $this->assertSame('low', $row['status']);
     }
 
-    public function test_purchase_report_filters_by_date(): void
+    public function test_movements_report_returns_data(): void
     {
-        $product  = $this->createProductWithMaster();
-        $supplier = $this->createSupplier();
-        $admin    = $this->createUser('super_admin', ['email' => 'seeder@test.local']);
-
-        $po = app(PurchaseService::class)->create([
-            'supplier_id' => $supplier->id,
-            'date'        => '2026-01-15',
-            'items'       => [[
-                'product_id' => $product->id, 'unit_id' => $product->base_unit_id,
-                'quantity' => 3, 'purchase_price' => 2000,
-            ]],
-        ], $admin);
-        app(PurchaseService::class)->post($po);
+        $product = $this->createProductWithMaster();
+        $admin   = $this->createUser('super_admin', ['email' => 'seeder@test.local']);
+        app(InventoryService::class)->increaseStock(
+            $product->id, 10.0, 'BM-20260115-001', 'purchase', 10.0, $product->base_unit_id, 1, $admin->id,
+        );
 
         $this->actingAsApi($admin);
-        // Date range containing the PO date
-        $r = $this->getJson('/api/reports/purchases?date_from=2026-01-01&date_to=2026-01-31');
+        $r = $this->getJson('/api/reports/movements');
         $r->assertStatus(200);
-        $rows = $r->json('data');
-        $this->assertGreaterThanOrEqual(1, count($rows));
-        $this->assertSame(6000.0, (float) collect($rows)->sum('subtotal'));
+        $this->assertGreaterThanOrEqual(1, count($r->json('data')));
+        $this->assertSame('IN', $r->json('data.0.movementType'));
+    }
 
-        // Date range excluding the PO
-        $r = $this->getJson('/api/reports/purchases?date_from=2026-02-01&date_to=2026-02-28');
+    public function test_movements_report_filters_by_date(): void
+    {
+        $product = $this->createProductWithMaster();
+        $admin   = $this->createUser('super_admin', ['email' => 'seeder@test.local']);
+        app(InventoryService::class)->increaseStock(
+            $product->id, 5.0, 'BM-TEST-001', 'purchase', 5.0, $product->base_unit_id, 1, $admin->id,
+        );
+
+        $this->actingAsApi($admin);
+        $future = now()->addDays(10)->toDateString();
+        $r = $this->getJson("/api/reports/movements?date_from={$future}");
+        $r->assertStatus(200);
         $this->assertSame(0, count($r->json('data')));
     }
 
@@ -183,10 +184,5 @@ class DashboardReportTest extends TestCase
         $this->assertSame(3500.0, (float) $rows[0]['subtotal']);
     }
 
-    public function test_valuation_report_returns_503(): void
-    {
-        $this->actingAsApi($this->createUser('management'));
-        $r = $this->getJson('/api/reports/valuation');
-        $r->assertStatus(503);
-    }
+    // valuation route removed — no test needed
 }

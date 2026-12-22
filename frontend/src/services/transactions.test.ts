@@ -8,8 +8,8 @@ import { getPurchaseService } from './purchaseService'
 import { getSalesService } from './salesService'
 import { purchases, sales, stockBalances, productPrices, appUsers } from '@/mocks/db'
 
-const buyer  = appUsers.find((u) => u.role === 'admin_gudang')!
-const seller = appUsers.find((u) => u.role === 'staff_penjualan')!
+const buyer  = appUsers.find((u) => u.role === 'super_admin')!
+const seller = appUsers.find((u) => u.role === 'admin')!
 
 describe('purchaseService mock', () => {
   it('lists purchase orders', async () => {

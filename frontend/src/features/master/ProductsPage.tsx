@@ -1,11 +1,14 @@
 /**
+/**
  * Halaman Produk (PRD 6.3/6.4).
  * Tab di dalam halaman ini menggantikan halaman terpisah untuk
  * Kategori, Satuan, Supplier, dan Pelanggan agar navigasi lebih ringkas.
+ *
+ * Form produk: satuan dasar selalu pcs. Harga diinput sebagai 3 field
+ * (pcs wajib, lusin/kodi opsional). Payload ke API tetap units[]+prices[].
  */
 
 import { useMemo, useState, type FormEvent } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
 import { DataTable, PageHeader, Pagination } from '@/components/shared'
 import type { DataTableColumn } from '@/components/shared'
 import { Badge, Button, ConfirmDialog, Input, Modal, Select, Textarea } from '@/components/ui'
@@ -37,24 +40,28 @@ import type {
 
 /* =========================================================== types ======= */
 
-type UnitRow = { unitId: number; conversionFactor: number }
-type PriceRow = { unitId: number; priceType: 'purchase' | 'sale'; amount: number }
-
 type ProductForm = {
   sku: string
   name: string
   categoryId: number | ''
-  baseUnitId: number | ''
   minimumStock: string
   description: string
   status: ProductStatus
-  units: UnitRow[]
-  prices: PriceRow[]
+  /** Harga jual per pcs — wajib */
+  pricePcs: string
+  /** Harga jual per lusin — opsional */
+  priceLusin: string
+  /** Harga jual per kodi — opsional */
+  priceKodi: string
+  /** Harga modal per pcs — opsional (wajib saat create jika finance.view) */
+  costPrice: string
 }
 
 const EMPTY_PRODUCT: ProductForm = {
-  sku: '', name: '', categoryId: '', baseUnitId: '',
-  minimumStock: '0', description: '', status: 'active', units: [], prices: [],
+  sku: '', name: '', categoryId: '',
+  minimumStock: '0', description: '', status: 'active',
+  pricePcs: '', priceLusin: '', priceKodi: '',
+  costPrice: '',
 }
 
 type Tab = 'products' | 'categories' | 'units' | 'contacts'
@@ -377,9 +384,6 @@ function ContactsTab() {
 
 /* =========================================================== products tab = */
 
-function unitOptions(units: Unit[]) {
-  return units.map((u) => ({ value: String(u.id), label: `${u.name} (${u.abbreviation})` }))
-}
 
 function ProductsTab() {
   const { hasPermission } = useAuth()
@@ -404,8 +408,14 @@ function ProductsTab() {
   const setStatusMutation = useSetProductStatus()
 
   const canManage = hasPermission('products.manage')
+  const canFinance = hasPermission('finance.view')
   const units = unitsQuery.data ?? []
   const categories = categoriesQuery.data?.items ?? []
+
+  // Find pcs unit id
+  const pcsUnit = units.find((u) => u.abbreviation === 'pcs')
+  const lusinUnit = units.find((u) => u.abbreviation === 'lusin')
+  const kodiUnit = units.find((u) => u.abbreviation === 'kodi')
 
   const openCreate = () => { setEditingId(null); setForm(EMPTY_PRODUCT); setFormError(null); setFormOpen(true) }
 
@@ -416,12 +426,22 @@ function ProductsTab() {
     const d = detail.data
     if (!d) return
     setEditingId(row.id)
+
+    const priceFor = (unitAbbr: string) => {
+      const u = units.find((x) => x.abbreviation === unitAbbr)
+      if (!u) return ''
+      const p = d.prices.find((x) => x.unitId === u.id && x.priceType === 'sale')
+      return p ? String(p.amount) : ''
+    }
+
     setForm({
       sku: d.product.sku, name: d.product.name, categoryId: d.product.categoryId,
-      baseUnitId: d.product.baseUnitId, minimumStock: String(d.product.minimumStock),
+      minimumStock: String(d.product.minimumStock),
       description: d.product.description ?? '', status: d.product.status,
-      units: d.units.map((u) => ({ unitId: u.unitId, conversionFactor: u.conversionFactor })),
-      prices: d.prices.map((p) => ({ unitId: p.unitId, priceType: p.priceType, amount: p.amount })),
+      pricePcs:   priceFor('pcs'),
+      priceLusin: priceFor('lusin'),
+      priceKodi:  priceFor('kodi'),
+      costPrice:  d.product.costPrice ? String(d.product.costPrice) : '',
     })
     setFormError(null)
     setFormOpen(true)
@@ -431,27 +451,51 @@ function ProductsTab() {
     if (!form.sku.trim()) return 'SKU wajib diisi.'
     if (!form.name.trim()) return 'Nama produk wajib diisi.'
     if (form.categoryId === '') return 'Kategori wajib dipilih.'
-    if (form.baseUnitId === '') return 'Satuan dasar wajib dipilih.'
-    const base = form.units.find((u) => u.unitId === form.baseUnitId)
-    if (!base) return 'Satuan dasar harus terdaftar pada konversi satuan.'
-    if (base.conversionFactor !== 1) return 'Faktor konversi satuan dasar harus 1.'
-    if (form.units.some((u) => u.conversionFactor <= 0)) return 'Faktor konversi harus lebih dari nol.'
+    if (!pcsUnit) return 'Satuan pcs tidak ditemukan. Jalankan seeder CoreDataSeeder terlebih dahulu.'
+    if (!form.pricePcs.trim() || Number(form.pricePcs) < 0) return 'Harga satuan (pcs) wajib diisi dan tidak boleh negatif.'
+    if (form.priceLusin !== '' && Number(form.priceLusin) < 0) return 'Harga lusin tidak boleh negatif.'
+    if (form.priceKodi !== '' && Number(form.priceKodi) < 0) return 'Harga kodi tidak boleh negatif.'
     if (Number(form.minimumStock) < 0) return 'Stok minimum tidak boleh negatif.'
-    if (form.prices.some((p) => p.amount < 0)) return 'Harga tidak boleh negatif.'
+    if (canFinance && form.costPrice !== '' && Number(form.costPrice) < 0.0001) return 'Harga modal harus lebih dari 0 jika diisi.'
     return null
+  }
+
+  /**
+   * Build units[] + prices[] payload from fixed 3-unit model.
+   * Only sends price rows for units that have a value.
+   */
+  const buildPayload = (): ProductInput => {
+    const unitRows: ProductInput['units'] = []
+    const priceRows: ProductInput['prices'] = []
+
+    if (pcsUnit) {
+      unitRows.push({ unitId: pcsUnit.id, conversionFactor: 1 })
+      if (form.pricePcs !== '') priceRows.push({ unitId: pcsUnit.id, priceType: 'sale', amount: Number(form.pricePcs) })
+    }
+    if (lusinUnit) {
+      unitRows.push({ unitId: lusinUnit.id, conversionFactor: 12 })
+      if (form.priceLusin !== '') priceRows.push({ unitId: lusinUnit.id, priceType: 'sale', amount: Number(form.priceLusin) })
+    }
+    if (kodiUnit) {
+      unitRows.push({ unitId: kodiUnit.id, conversionFactor: 20 })
+      if (form.priceKodi !== '') priceRows.push({ unitId: kodiUnit.id, priceType: 'sale', amount: Number(form.priceKodi) })
+    }
+
+    return {
+      sku: form.sku, name: form.name, categoryId: Number(form.categoryId),
+      baseUnitId: pcsUnit?.id ?? 1, minimumStock: Number(form.minimumStock),
+      description: form.description, status: form.status,
+      units: unitRows, prices: priceRows,
+      costPrice: form.costPrice !== '' ? Number(form.costPrice) : undefined,
+    }
   }
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     const err = validateForm()
     if (err) { setFormError(err); return }
-    const input: ProductInput = {
-      sku: form.sku, name: form.name, categoryId: Number(form.categoryId),
-      baseUnitId: Number(form.baseUnitId), minimumStock: Number(form.minimumStock),
-      description: form.description, status: form.status, units: form.units, prices: form.prices,
-    }
     save.mutate(
-      { id: editingId ?? undefined, input },
+      { id: editingId ?? undefined, input: buildPayload() },
       { onSuccess: () => setFormOpen(false), onError: (e2) => setFormError(e2 instanceof Error ? e2.message : 'Gagal.') },
     )
   }
@@ -539,17 +583,58 @@ function ProductsTab() {
             </div>
             <div>
               <h3 className="mb-1.5 font-semibold">Harga</h3>
-              <ul className="divide-y divide-neutral-100 rounded-md border border-neutral-200">
-                {detailQuery.data.prices.map((p) => {
-                  const unit = units.find((x) => x.id === p.unitId)
-                  return (
-                    <li key={p.id} className="flex justify-between px-3 py-1.5">
-                      <span>{p.priceType === 'purchase' ? 'Beli' : 'Jual'} — {unit?.name ?? '?'}</span>
-                      <span className="font-medium">{formatRupiah(p.amount)}</span>
-                    </li>
-                  )
-                })}
-              </ul>
+              {canFinance ? (
+                /* Tabel gabungan: Satuan | Harga Modal | Harga Jual */
+                <table className="w-full text-sm rounded-md border border-neutral-200 overflow-hidden">
+                  <thead className="bg-neutral-50 text-xs text-neutral-500">
+                    <tr>
+                      <th className="px-3 py-2 text-left font-medium">Satuan</th>
+                      <th className="px-3 py-2 text-right font-medium">Harga Modal</th>
+                      <th className="px-3 py-2 text-right font-medium">Harga Jual</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-100">
+                    {[
+                      { abbr: 'pcs',   factor: 1  },
+                      { abbr: 'lusin', factor: 12 },
+                      { abbr: 'kodi',  factor: 20 },
+                    ].map(({ abbr, factor }) => {
+                      const unit      = units.find((u) => u.abbreviation === abbr)
+                      const sellPrice = unit
+                        ? detailQuery.data.prices.find((p) => p.unitId === unit.id && p.priceType === 'sale')?.amount
+                        : undefined
+                      const cp        = detailQuery.data.product.costPrice
+                      return (
+                        <tr key={abbr} className="hover:bg-neutral-50">
+                          <td className="px-3 py-2 capitalize">{abbr}</td>
+                          <td className="px-3 py-2 text-right font-medium">
+                            {cp
+                              ? <span className="text-amber-700">{formatRupiah(cp * factor)}</span>
+                              : <span className="text-neutral-400 italic text-xs">Belum diisi</span>
+                            }
+                          </td>
+                          <td className="px-3 py-2 text-right font-medium">
+                            {sellPrice !== undefined ? formatRupiah(sellPrice) : <span className="text-neutral-400">—</span>}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              ) : (
+                /* Non-finance: hanya harga jual */
+                <ul className="divide-y divide-neutral-100 rounded-md border border-neutral-200">
+                  {detailQuery.data.prices.map((p) => {
+                    const unit = units.find((x) => x.id === p.unitId)
+                    return (
+                      <li key={p.id} className="flex justify-between px-3 py-1.5">
+                        <span>{p.priceType === 'purchase' ? 'Beli' : 'Jual'} — {unit?.name ?? '?'}</span>
+                        <span className="font-medium">{formatRupiah(p.amount)}</span>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
             </div>
           </div>
          ) : null}
@@ -565,85 +650,69 @@ function ProductsTab() {
             <Select label="Kategori" required value={form.categoryId === '' ? '' : String(form.categoryId)}
               onChange={(e) => setForm({ ...form, categoryId: e.target.value === '' ? '' : Number(e.target.value) })}
               options={categories.map((c) => ({ value: String(c.id), label: c.name }))} />
-            <Select label="Satuan Dasar" required value={form.baseUnitId === '' ? '' : String(form.baseUnitId)}
-              onChange={(e) => {
-                const id = e.target.value === '' ? '' : Number(e.target.value)
-                setForm((prev) => {
-                  const others = prev.units.filter((u) => u.unitId !== prev.baseUnitId && u.unitId !== id)
-                  if (id === '') return { ...prev, baseUnitId: id, units: others }
-                  return { ...prev, baseUnitId: id, units: [{ unitId: Number(id), conversionFactor: 1 }, ...others] }
-                })
-              }}
-              options={unitOptions(units)} />
             <Input label="Stok Minimum" type="number" min="0" value={form.minimumStock} onChange={(e) => setForm({ ...form, minimumStock: e.target.value })} />
             <Select label="Status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as ProductStatus })}
               options={[{ value: 'active', label: 'Aktif' }, { value: 'inactive', label: 'Nonaktif' }]} />
           </div>
           <Textarea label="Deskripsi" rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
 
-          {/* unit conversions */}
-          <fieldset className="rounded-md border border-neutral-200 p-3">
-            <legend className="px-1 text-sm font-semibold text-neutral-700">Konversi Satuan</legend>
-            <p className="mb-2 text-xs text-neutral-500">Satuan dasar otomatis memiliki faktor 1.</p>
-            <ul className="flex flex-col gap-2">
-              {form.units.map((u, i) => {
-                const isBase = u.unitId === form.baseUnitId
-                return (
-                  <li key={`${u.unitId}-${i}`} className="flex items-end gap-2">
-                    <div className="w-48">
-                      <Select label="Satuan" value={String(u.unitId)} disabled={isBase}
-                        onChange={(e) => setForm({ ...form, units: form.units.map((x, j) => j === i ? { ...x, unitId: Number(e.target.value) } : x) })}
-                        options={unitOptions(units)} />
-                    </div>
-                    <div className="w-32">
-                      <Input label="Faktor" type="number" min="1" step="1" disabled={isBase} value={String(u.conversionFactor)}
-                        onChange={(e) => setForm({ ...form, units: form.units.map((x, j) => j === i ? { ...x, conversionFactor: Number(e.target.value) } : x) })} />
-                    </div>
-                    {!isBase ? (
-                      <Button type="button" variant="secondary" size="sm" icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
-                        onClick={() => setForm({ ...form, units: form.units.filter((_, j) => j !== i) })}>Hapus</Button>
-                    ) : <Badge variant="info">Satuan dasar</Badge>}
-                  </li>
-                )
-              })}
-            </ul>
-            <Button type="button" variant="secondary" size="sm" className="mt-2"
-              icon={<Plus className="h-4 w-4" aria-hidden="true" />}
-              onClick={() => setForm({ ...form, units: [...form.units, { unitId: units[0]?.id ?? 1, conversionFactor: 1 }] })}>
-              Tambah Satuan
-            </Button>
-          </fieldset>
+          {/* Harga modal — hanya untuk finance.view */}
+          {canFinance && (
+            <fieldset className="rounded-md border border-amber-100 bg-amber-50 p-3">
+              <legend className="px-1 text-sm font-semibold text-amber-800">Harga Modal</legend>
+              <p className="mb-3 text-xs text-amber-700">
+                Masukkan harga modal per pcs. Lusin dan kodi dihitung otomatis.
+              </p>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Input
+                  label="Modal per pcs (Rp)"
+                  type="number"
+                  min="0.0001"
+                  step="0.0001"
+                  value={form.costPrice}
+                  onChange={(e) => setForm({ ...form, costPrice: e.target.value })}
+                  placeholder="mis. 2500"
+                />
+                <div>
+                  <p className="mb-1 text-xs font-medium text-neutral-600">Modal per lusin</p>
+                  <p className="flex h-9 items-center rounded-md border border-neutral-200 bg-neutral-100 px-3 text-sm text-neutral-600">
+                    {form.costPrice !== '' && Number(form.costPrice) > 0
+                      ? formatRupiah(Number(form.costPrice) * 12)
+                      : <span className="text-neutral-400">—</span>}
+                  </p>
+                </div>
+                <div>
+                  <p className="mb-1 text-xs font-medium text-neutral-600">Modal per kodi</p>
+                  <p className="flex h-9 items-center rounded-md border border-neutral-200 bg-neutral-100 px-3 text-sm text-neutral-600">
+                    {form.costPrice !== '' && Number(form.costPrice) > 0
+                      ? formatRupiah(Number(form.costPrice) * 20)
+                      : <span className="text-neutral-400">—</span>}
+                  </p>
+                </div>
+              </div>
+            </fieldset>
+          )}
 
-          {/* prices */}
+          {/* Harga jual — 3 satuan tetap */}
           <fieldset className="rounded-md border border-neutral-200 p-3">
-            <legend className="px-1 text-sm font-semibold text-neutral-700">Harga per Satuan</legend>
-            <ul className="flex flex-col gap-2">
-              {form.prices.map((p, i) => (
-                <li key={i} className="flex items-end gap-2">
-                  <div className="w-48">
-                    <Select label="Satuan" value={String(p.unitId)}
-                      onChange={(e) => setForm({ ...form, prices: form.prices.map((x, j) => j === i ? { ...x, unitId: Number(e.target.value) } : x) })}
-                      options={unitOptions(units)} />
-                  </div>
-                  <div className="w-40">
-                    <Select label="Jenis" value={p.priceType}
-                      onChange={(e) => setForm({ ...form, prices: form.prices.map((x, j) => j === i ? { ...x, priceType: e.target.value as 'purchase' | 'sale' } : x) })}
-                      options={[{ value: 'purchase', label: 'Harga Beli' }, { value: 'sale', label: 'Harga Jual' }]} />
-                  </div>
-                  <div className="w-36">
-                    <Input label="Nominal (Rp)" type="number" min="0" value={String(p.amount)}
-                      onChange={(e) => setForm({ ...form, prices: form.prices.map((x, j) => j === i ? { ...x, amount: Number(e.target.value) } : x) })} />
-                  </div>
-                  <Button type="button" variant="secondary" size="sm" icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
-                    onClick={() => setForm({ ...form, prices: form.prices.filter((_, j) => j !== i) })}>Hapus</Button>
-                </li>
-              ))}
-            </ul>
-            <Button type="button" variant="secondary" size="sm" className="mt-2"
-              icon={<Plus className="h-4 w-4" aria-hidden="true" />}
-              onClick={() => setForm({ ...form, prices: [...form.prices, { unitId: units[0]?.id ?? 1, priceType: 'sale', amount: 0 }] })}>
-              Tambah Harga
-            </Button>
+            <legend className="px-1 text-sm font-semibold text-neutral-700">Harga Jual</legend>
+            <p className="mb-3 text-xs text-neutral-500">
+              Satuan dasar: <strong>pcs</strong>. Lusin = 12 pcs, Kodi = 20 pcs.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Input label="Harga Satuan / pcs (Rp)" required type="number" min="0"
+                value={form.pricePcs}
+                onChange={(e) => setForm({ ...form, pricePcs: e.target.value })}
+                placeholder="mis. 5000" />
+              <Input label="Harga Lusin (Rp)" type="number" min="0"
+                value={form.priceLusin}
+                onChange={(e) => setForm({ ...form, priceLusin: e.target.value })}
+                placeholder="opsional" />
+              <Input label="Harga Kodi (Rp)" type="number" min="0"
+                value={form.priceKodi}
+                onChange={(e) => setForm({ ...form, priceKodi: e.target.value })}
+                placeholder="opsional" />
+            </div>
           </fieldset>
 
           {formError && <p role="alert" className="text-sm text-destructive-600">{formError}</p>}

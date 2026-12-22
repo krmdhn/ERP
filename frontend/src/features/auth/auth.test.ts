@@ -2,27 +2,28 @@ import { describe, expect, it } from 'vitest'
 import { permissionsForRole, roleHasPermission, ROLE_LABELS } from '@/config/permissions'
 import { findMockUser, DEMO_ACCOUNTS } from '@/mocks/users'
 
-describe('permission matrix (mock, API PENDING)', () => {
-  it('grants all permissions to super admin', () => {
+describe('permission matrix', () => {
+  it('grants all permissions to super_admin', () => {
     expect(roleHasPermission('super_admin', 'users.manage')).toBe(true)
     expect(roleHasPermission('super_admin', 'integrations.manage')).toBe(true)
+    expect(roleHasPermission('super_admin', 'products.manage')).toBe(true)
+    expect(roleHasPermission('super_admin', 'inventory.adjust.approve')).toBe(true)
+    expect(roleHasPermission('super_admin', 'purchases.manage')).toBe(true)
   })
 
-  it('gives management read-only access without manage permissions', () => {
-    expect(roleHasPermission('management', 'reports.view')).toBe(true)
-    expect(roleHasPermission('management', 'sales.manage')).toBe(false)
-    expect(roleHasPermission('management', 'products.manage')).toBe(false)
-  })
-
-  it('lets staff request but not approve stock adjustments', () => {
-    expect(roleHasPermission('staff_gudang', 'inventory.adjust.request')).toBe(true)
-    expect(roleHasPermission('staff_gudang', 'inventory.adjust.approve')).toBe(false)
-  })
-
-  it('prevents sales staff from managing products or stock', () => {
-    expect(roleHasPermission('staff_penjualan', 'products.manage')).toBe(false)
-    expect(roleHasPermission('staff_penjualan', 'sales.manage')).toBe(true)
-    expect(roleHasPermission('staff_penjualan', 'sales.invoice')).toBe(true)
+  it('gives admin sales + read access, no write to master/inventory', () => {
+    expect(roleHasPermission('admin', 'dashboard.view')).toBe(true)
+    expect(roleHasPermission('admin', 'sales.manage')).toBe(true)
+    expect(roleHasPermission('admin', 'sales.invoice')).toBe(true)
+    expect(roleHasPermission('admin', 'customers.manage')).toBe(true)
+    expect(roleHasPermission('admin', 'reports.view')).toBe(true)
+    expect(roleHasPermission('admin', 'products.view')).toBe(true)
+    // admin cannot manage master data or inventory adjustments
+    expect(roleHasPermission('admin', 'products.manage')).toBe(false)
+    expect(roleHasPermission('admin', 'inventory.adjust.request')).toBe(false)
+    expect(roleHasPermission('admin', 'inventory.adjust.approve')).toBe(false)
+    expect(roleHasPermission('admin', 'purchases.manage')).toBe(false)
+    expect(roleHasPermission('admin', 'users.manage')).toBe(false)
   })
 
   it('has a label for every role', () => {
@@ -32,7 +33,8 @@ describe('permission matrix (mock, API PENDING)', () => {
   })
 
   it('derives permissions deterministically', () => {
-    expect(permissionsForRole('admin_gudang')).toEqual(permissionsForRole('admin_gudang'))
+    expect(permissionsForRole('admin')).toEqual(permissionsForRole('admin'))
+    expect(permissionsForRole('super_admin')).toEqual(permissionsForRole('super_admin'))
   })
 })
 
@@ -45,6 +47,12 @@ describe('mock auth adapter', () => {
     expect(JSON.stringify(user)).not.toContain('demo1234')
   })
 
+  it('finds admin demo user', () => {
+    const user = findMockUser('admin@demo.example', 'demo1234')
+    expect(user).not.toBeNull()
+    expect(user?.role).toBe('admin')
+  })
+
   it('rejects wrong credentials', () => {
     expect(findMockUser('superadmin@demo.example', 'wrong-password')).toBeNull()
     expect(findMockUser('nobody@demo.example', 'demo1234')).toBeNull()
@@ -55,7 +63,7 @@ describe('mock auth adapter', () => {
   })
 
   it('exposes one demo account per role with no passwords', () => {
-    expect(DEMO_ACCOUNTS).toHaveLength(5)
+    expect(DEMO_ACCOUNTS).toHaveLength(2)
     expect(JSON.stringify(DEMO_ACCOUNTS)).not.toContain('demo1234')
   })
 })

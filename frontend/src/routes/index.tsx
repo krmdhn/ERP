@@ -1,9 +1,8 @@
 /**
- * Route definitions (PRD section 5.2): /login publik, sisanya
- * diautentikasi + diguard permission.
+ * Route definitions: /login publik, sisanya diautentikasi + diguard permission.
  * - Kategori/Satuan/Supplier/Pelanggan: sub-tab di /master/products.
- * - /integrations/google-sheets: dihapus dari sidebar dan routes publik;
- *   export ke Sheets tersedia di toolbar laporan.
+ * - Pembelian dan integrasi Google Sheets dihapus; export laporan
+ *   tersedia langsung sebagai file Excel/CSV dari toolbar laporan.
  */
 
 import { Navigate, Route, Routes } from 'react-router-dom'
@@ -11,14 +10,13 @@ import { AppShell } from '@/components/layout'
 import { DashboardPage } from '@/features/dashboard'
 import { LoginPage, RequireAuth, RequirePermission } from '@/features/auth'
 import { ProductsPage } from '@/features/master'
-import { AdjustmentsPage, MovementsPage, StockPage } from '@/features/inventory'
-import { PurchaseDetailPage, PurchaseFormPage, PurchaseListPage } from '@/features/purchases'
+import { InventoryPage, StockInPage, PindahPasarPage } from '@/features/inventory'
 import { SalesDetailPage, SalesFormPage, SalesListPage } from '@/features/sales'
 import {
-  PurchaseReportPage,
+  MovementsReportPage,
+  ProfitReportPage,
   SalesReportPage,
   StockReportPage,
-  ValuationReportPage,
 } from '@/features/reports'
 import { ProfilePage, UsersPage } from '@/features/settings'
 import type { Permission } from '@/types'
@@ -45,14 +43,9 @@ export function AppRoutes() {
         <Route path="/master/products" element={guarded('products.view', <ProductsPage />)} />
 
         {/* Inventory */}
-        <Route path="/inventory/stock" element={guarded('inventory.view', <StockPage />)} />
-        <Route path="/inventory/movements" element={guarded('inventory.view', <MovementsPage />)} />
-        <Route path="/inventory/adjustments" element={guarded('inventory.view', <AdjustmentsPage />)} />
-
-        {/* Pembelian */}
-        <Route path="/purchases" element={guarded('purchases.view', <PurchaseListPage />)} />
-        <Route path="/purchases/new" element={guarded('purchases.manage', <PurchaseFormPage />)} />
-        <Route path="/purchases/:id" element={guarded('purchases.view', <PurchaseDetailPage />)} />
+        <Route path="/inventory/stock" element={guarded('inventory.view', <InventoryPage />)} />
+        <Route path="/inventory/stock-in" element={guarded('inventory.adjust.approve', <StockInPage />)} />
+        <Route path="/inventory/market" element={guarded('inventory.adjust.approve', <PindahPasarPage />)} />
 
         {/* Penjualan */}
         <Route path="/sales" element={guarded('sales.view', <SalesListPage />)} />
@@ -60,10 +53,10 @@ export function AppRoutes() {
         <Route path="/sales/:id" element={guarded('sales.view', <SalesDetailPage />)} />
 
         {/* Laporan */}
-        <Route path="/reports/stock" element={guarded('reports.view', <StockReportPage />)} />
-        <Route path="/reports/purchases" element={guarded('reports.view', <PurchaseReportPage />)} />
-        <Route path="/reports/sales" element={guarded('reports.view', <SalesReportPage />)} />
-        <Route path="/reports/valuation" element={guarded('reports.view', <ValuationReportPage />)} />
+        <Route path="/reports/stock"      element={guarded('reports.view',  <StockReportPage />)} />
+        <Route path="/reports/movements"  element={guarded('reports.view',  <MovementsReportPage />)} />
+        <Route path="/reports/sales"      element={guarded('reports.view',  <SalesReportPage />)} />
+        <Route path="/reports/profit"     element={guarded('finance.view',  <ProfitReportPage />)} />
 
         {/* Pengaturan */}
         <Route path="/settings/profile" element={guarded('dashboard.view', <ProfilePage />)} />

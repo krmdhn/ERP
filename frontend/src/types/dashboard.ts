@@ -22,6 +22,10 @@ export interface DashboardSummary {
   movementIn: number
   movementOut: number
   movementAdjustment: number
+  /** Laba penjualan rentang terpilih — hanya jika finance.view. */
+  todayProfit?: number
+  /** Total nilai persediaan (SUM qty * avg_cost) — hanya jika finance.view. */
+  totalInventoryValue?: number
 }
 
 export interface DashboardRecentTransaction {

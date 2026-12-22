@@ -5,13 +5,29 @@ import { env } from '@/config'
 import { appUsers } from '@/mocks/db'
 import { permissionsForRole } from '@/config/permissions'
 import { delay, matches, paginate } from '@/mocks/helpers'
-import type { ListQuery, Paginated, Role, User } from '@/types'
+import type { ListQuery, Paginated, User } from '@/types'
+
+export interface CreateUserInput {
+  name: string
+  email: string
+  password: string
+}
+
+export interface ChangePasswordInput {
+  current_password: string
+  password: string
+  password_confirmation: string
+}
 
 export interface UserService {
   list(query: ListQuery): Promise<Paginated<User>>
-  updateRole(id: number, role: Role): Promise<User>
+  create(input: CreateUserInput): Promise<User>
+  resetPassword(id: number, password: string): Promise<User>
   updateStatus(id: number, status: 'active' | 'inactive'): Promise<User>
+  changePassword(input: ChangePasswordInput): Promise<void>
 }
+
+// ── Mock ──────────────────────────────────────────────────────────────────────
 
 class MockUserService implements UserService {
   async list(query: ListQuery): Promise<Paginated<User>> {
@@ -22,12 +38,27 @@ class MockUserService implements UserService {
     )
   }
 
-  async updateRole(id: number, role: Role): Promise<User> {
+  async create(input: CreateUserInput): Promise<User> {
+    await delay()
+    const exists = appUsers.find((u) => u.email === input.email)
+    if (exists) throw new Error('Email sudah digunakan.')
+    const user: User = {
+      id: appUsers.length + 1,
+      name: input.name,
+      email: input.email,
+      role: 'admin',
+      permissions: permissionsForRole('admin'),
+      status: 'active',
+    }
+    appUsers.push(user)
+    return { ...user }
+  }
+
+  async resetPassword(id: number, _password: string): Promise<User> {
     await delay()
     const user = appUsers.find((u) => u.id === id)
     if (!user) throw new Error('Pengguna tidak ditemukan.')
-    user.role = role
-    user.permissions = permissionsForRole(role)
+    if (user.role === 'super_admin') throw new Error('Akun super_admin tidak dapat diubah.')
     return { ...user }
   }
 
@@ -35,10 +66,18 @@ class MockUserService implements UserService {
     await delay()
     const user = appUsers.find((u) => u.id === id)
     if (!user) throw new Error('Pengguna tidak ditemukan.')
+    if (user.role === 'super_admin') throw new Error('Akun super_admin tidak dapat diubah.')
     user.status = status
     return { ...user }
   }
+
+  async changePassword(_input: ChangePasswordInput): Promise<void> {
+    await delay()
+    // Mock: always succeeds (password not stored in plaintext in mock)
+  }
 }
+
+// ── Real API ──────────────────────────────────────────────────────────────────
 
 class ApiUserService implements UserService {
   async list(query: ListQuery): Promise<Paginated<User>> {
@@ -49,10 +88,18 @@ class ApiUserService implements UserService {
     return { items: res.items, total: res.total, page: res.page, pageSize: res.pageSize }
   }
 
-  async updateRole(id: number, role: Role): Promise<User> {
-    const res = await apiRequest<{ data: User }>(`/api/users/${id}/role`, {
+  async create(input: CreateUserInput): Promise<User> {
+    const res = await apiRequest<{ data: User }>('/api/users', {
+      method: 'POST',
+      body: input,
+    })
+    return res.data
+  }
+
+  async resetPassword(id: number, password: string): Promise<User> {
+    const res = await apiRequest<{ data: User }>(`/api/users/${id}/password`, {
       method: 'PATCH',
-      body: { role },
+      body: { password },
     })
     return res.data
   }
@@ -63,6 +110,13 @@ class ApiUserService implements UserService {
       body: { status },
     })
     return res.data
+  }
+
+  async changePassword(input: ChangePasswordInput): Promise<void> {
+    await apiRequest<{ message: string }>('/api/auth/change-password', {
+      method: 'POST',
+      body: input,
+    })
   }
 }
 
